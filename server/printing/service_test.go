@@ -45,6 +45,18 @@ func TestListPrinters(t *testing.T) {
 	assert.Equal(t, commandCall{name: "lpstat", args: []string{"-p"}}, runner.calls[0])
 }
 
+func TestListPrintersParsesPortugueseCUPSOutput(t *testing.T) {
+	runner := &fakeRunner{outputs: []string{
+		"impressora EPSON_WF_C5790_Series está inativa; habilitada desde hoje\nimpressora MPT2-USB está inativa",
+	}}
+	service := newService(runner)
+
+	printers, err := service.ListPrinters()
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"EPSON_WF_C5790_Series", "MPT2-USB"}, printers)
+}
+
 func TestPrintUsesRawCUPSJobForConfiguredManufacturer(t *testing.T) {
 	runner := &fakeRunner{outputs: []string{
 		"printer Epson is idle.",

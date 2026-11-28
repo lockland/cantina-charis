@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -42,6 +43,7 @@ type execCommandRunner struct{}
 
 func (execCommandRunner) Run(name string, args []string, stdin []byte) ([]byte, error) {
 	cmd := exec.Command(name, args...)
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	cmd.Stdin = bytes.NewReader(stdin)
 	return cmd.CombinedOutput()
 }
@@ -67,7 +69,7 @@ func (s *Service) ListPrinters() ([]string, error) {
 	printers := make([]string, 0)
 	for _, line := range strings.Split(string(output), "\n") {
 		fields := strings.Fields(line)
-		if len(fields) >= 2 && fields[0] == "printer" {
+		if len(fields) >= 2 && (fields[0] == "printer" || fields[0] == "impressora") {
 			printers = append(printers, fields[1])
 		}
 	}

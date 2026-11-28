@@ -14,22 +14,45 @@ import (
 )
 
 type fakePrinterService struct {
-	printers []string
-	jobID    string
-	err      error
+	printers  []string
+	jobID     string
+	err       error
+	lastPrint *recordedPrint
+}
+
+type recordedPrint struct {
+	invoice      string
+	printer      string
+	manufacturer string
+	columns      int
+	fontSize     int
 }
 
 func (s fakePrinterService) ListPrinters() ([]string, error) {
 	return s.printers, s.err
 }
 
-func (s fakePrinterService) Print(_, _, _ string, _, _ int) (string, error) {
+func (s fakePrinterService) Print(invoice, printer, manufacturer string, columns, fontSize int) (string, error) {
+	if s.lastPrint != nil {
+		*s.lastPrint = recordedPrint{
+			invoice:      invoice,
+			printer:      printer,
+			manufacturer: manufacturer,
+			columns:      columns,
+			fontSize:     fontSize,
+		}
+	}
 	return s.jobID, s.err
 }
 
 func TestPrinterRoutes(t *testing.T) {
 	app := fiber.New()
-	ConfigurePrinterRoutes(app, fakePrinterService{printers: []string{"Epson"}, jobID: "Epson-7"})
+	printed := &recordedPrint{}
+	ConfigurePrinterRoutes(app, fakePrinterService{
+		printers:  []string{"Epson"},
+		jobID:     "Epson-7",
+		lastPrint: printed,
+	})
 
 	indexResponse, err := app.Test(httptest.NewRequest(http.MethodGet, "/", nil))
 	require.NoError(t, err)
@@ -40,7 +63,7 @@ func TestPrinterRoutes(t *testing.T) {
 	assert.Equal(t, http.StatusOK, printerResponse.StatusCode)
 
 	request := httptest.NewRequest(http.MethodPost, "/print", strings.NewReader(
-		`{"invoice":"COMANDA","printerConfig":{"printer":"Epson","printerManufacturer":"Epson","numberOfColumns":48,"fontSize":8}}`,
+		`{"invoice":"COMANDA — NÃO ENTREGAR","printerConfig":{"printer":"MPT2-USB","printerManufacturer":"Bematech","numberOfColumns":"32","fontSize":8}}`,
 	))
 	request.Header.Set("Content-Type", "application/json")
 	printResponse, err := app.Test(request)
@@ -50,6 +73,13 @@ func TestPrinterRoutes(t *testing.T) {
 	body, err := io.ReadAll(printResponse.Body)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"jobId":"Epson-7","message":"Successfully printed","version":"0.0.1"}`, string(body))
+	assert.Equal(t, recordedPrint{
+		invoice:      "COMANDA — NÃO ENTREGAR",
+		printer:      "MPT2-USB",
+		manufacturer: "Bematech",
+		columns:      32,
+		fontSize:     8,
+	}, *printed)
 }
 
 func TestPrinterRoutesReturnErrors(t *testing.T) {

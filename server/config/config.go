@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"log/slog"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
+	"github.com/gofiber/fiber/v3/middleware/logger"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/lockland/cantina-charis/server/controllers"
 	"github.com/lockland/cantina-charis/server/database"
@@ -50,6 +52,12 @@ func FiberConfig() fiber.Config {
 			if errors.As(err, &e) {
 				code = e.Code
 			}
+			slog.Error("http request failed",
+				"method", c.Method(),
+				"path", c.Path(),
+				"status", code,
+				"error", err,
+			)
 			c.Set(fiber.HeaderContentType, fiber.MIMETextPlainCharsetUTF8)
 			if e != nil {
 				return c.Status(code).SendString(e.Message)
@@ -60,6 +68,7 @@ func FiberConfig() fiber.Config {
 }
 
 func Configure(app *fiber.App) {
+	app.Use(logger.New())
 	useCors(app)
 	useAuthAndAuthorize(app)
 	setupApiRoutes(app)
