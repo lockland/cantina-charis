@@ -1,79 +1,44 @@
 import { ActionIcon, Box, Button, Card, Divider, Menu, Stack, Text, Tooltip } from "@mantine/core"
-import { CreditCardIcon, EllipsisIcon } from "@primer/octicons-react"
+import { CreditCardIcon } from "@primer/octicons-react"
 import { useState } from "react"
-import { showNotification } from "../ui"
 import DecimalFormatter from "../helpers/Decimal"
-import { ORDERS_CARD_MENU_RAIL_PX, ordersCardMenuActionIconStyles } from "../helpers/ordersCardMenuButtonStyles"
+import {
+  ORDERS_CARD_MENU_RAIL_PX,
+  ordersCardMenuActionIconStyles,
+  paidOrderButtonStyles,
+  payOrderButtonStyles,
+} from "../helpers/ordersCardMenuButtonStyles"
 import type { OrderProductsSlice } from "../helpers/orderProducts"
-import { payOrder } from "../hooks/useAPI"
 import { OrderItemsModal } from "./OrderItemsModal"
+import { MenuDotsIcon } from "./orders/MenuDotsIcon"
 import { OrderPrintMenuItem } from "./orderTicket/OrderPrintMenuItem"
 
-function MenuDotsIcon() {
-  return (
-    <Box
-      component="span"
-      style={{
-        display: "inline-flex",
-        transform: "rotate(90deg)",
-        color: "inherit",
-      }}
-    >
-      <EllipsisIcon size={18} fill="currentColor" />
-    </Box>
-  )
-}
-
 interface OrdersCustomerCardProps {
-  customer_name: string
-  orderIds: number[]
+  customerName: string
   orderCount: number
   totalAmount: number
   totalPaid: number
-  /** Um slice por pedido do grupo (ordem da API). */
   productSlices: OrderProductsSlice[]
-  onPaid?: () => void
-  onBatchPayStart?: () => void
-  onBatchPayEnd?: () => void
+  paying: boolean
+  payDisabled: boolean
+  onPay: () => void
   onUnmerge?: () => void
 }
 
 function OrdersCustomerCard({
-  customer_name,
-  orderIds,
+  customerName,
   orderCount,
   totalAmount,
   totalPaid,
   productSlices,
-  onPaid,
-  onBatchPayStart,
-  onBatchPayEnd,
+  paying,
+  payDisabled,
+  onPay,
   onUnmerge,
 }: OrdersCustomerCardProps) {
-  const [loading, setLoading] = useState(false)
   const [itemsModalOpen, setItemsModalOpen] = useState(false)
   const isPaid = totalPaid >= totalAmount
   const pendingAmount = Math.max(0, totalAmount - totalPaid)
-
-  const handlePay = async () => {
-    setLoading(true)
-    onBatchPayStart?.()
-    try {
-      await Promise.all(orderIds.map((orderId) => payOrder(orderId)))
-      onPaid?.()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Falha ao pagar as comandas"
-      showNotification({
-        title: "Falha ao pagar comandas",
-        message,
-        color: "red",
-      })
-    } finally {
-      setLoading(false)
-      onBatchPayEnd?.()
-    }
-  }
-
   const cardBg = isPaid ? "var(--orders-card-paid-background-color)" : "var(--orders-card-background-color)"
   const dividerColor = isPaid ? "var(--orders-card-divider-on-paid)" : "var(--orders-card-divider-on-teal)"
 
@@ -91,14 +56,7 @@ function OrdersCustomerCard({
       }}
     >
       <Stack spacing={0}>
-        <Box
-          px="sm"
-          pt="xs"
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-          }}
-        >
+        <Box px="sm" pt="xs" style={{ display: "flex", alignItems: "flex-start" }}>
           <Box style={{ width: ORDERS_CARD_MENU_RAIL_PX, flexShrink: 0 }} aria-hidden />
           <Stack spacing={6} align="center" style={{ flex: 1, minWidth: 0 }}>
             <Text
@@ -107,7 +65,7 @@ function OrdersCustomerCard({
               size="lg"
               style={{ color: isPaid ? "var(--orders-card-paid-ink)" : "var(--orders-card-teal-title-color)" }}
             >
-              {customer_name}
+              {customerName}
             </Text>
             <Text ta="center" size="sm" fw={500} style={{ color: isPaid ? "var(--orders-card-paid-secondary)" : "var(--orders-card-on-teal-secondary)" }}>
               {orderCount} pedido{orderCount === 1 ? "" : "s"}
@@ -139,7 +97,7 @@ function OrdersCustomerCard({
                   Exibir itens
                 </Menu.Item>
                 <OrderPrintMenuItem
-                  customerName={customer_name}
+                  customerName={customerName}
                   orders={productSlices}
                   totalAmount={totalAmount}
                 />
@@ -152,7 +110,7 @@ function OrdersCustomerCard({
         <OrderItemsModal
           opened={itemsModalOpen}
           onClose={() => setItemsModalOpen(false)}
-          title={`Itens — ${customer_name} (${orderCount} pedido${orderCount === 1 ? "" : "s"})`}
+          title={`Itens — ${customerName} (${orderCount} pedido${orderCount === 1 ? "" : "s"})`}
           slices={productSlices}
         />
 
@@ -170,41 +128,22 @@ function OrdersCustomerCard({
                   uppercase
                   aria-label="Todas as comandas já estão pagas"
                   rightIcon={<CreditCardIcon size={18} />}
-                  styles={{
-                    root: {
-                      borderColor: "rgba(0, 0, 0, 0.18)",
-                      color: "var(--orders-card-paid-ink)",
-                      backgroundColor: "rgba(255, 255, 255, 0.75)",
-                      "&:disabled": {
-                        opacity: 1,
-                        color: "var(--orders-card-paid-ink)",
-                        borderColor: "rgba(0, 0, 0, 0.2)",
-                        backgroundColor: "rgba(255, 255, 255, 0.85)",
-                      },
-                    },
-                    label: { overflow: "visible" },
-                  }}
+                  styles={paidOrderButtonStyles}
                 >
                   Pago
                 </Button>
               ) : (
                 <Button
                   fullWidth
-                  loading={loading}
-                  disabled={orderIds.length === 0}
+                  loading={paying}
+                  disabled={payDisabled}
                   uppercase
-                  onClick={handlePay}
+                  onClick={onPay}
                   aria-label="Registrar pagamento de todas as comandas do cliente"
                   color="red"
                   variant="filled"
                   rightIcon={<CreditCardIcon size={18} />}
-                  styles={(theme) => ({
-                    root: {
-                      backgroundColor: theme.colors.red[8],
-                      "&:hover": { backgroundColor: theme.colors.red[9] },
-                    },
-                    label: { overflow: "visible" },
-                  })}
+                  styles={payOrderButtonStyles}
                 >
                   Pagar todas
                 </Button>

@@ -14,195 +14,104 @@ import {
   CalendarIcon,
   CheckIcon,
   CreditCardIcon,
-  EllipsisIcon,
   InfoIcon,
 } from "@primer/octicons-react"
 import { useState } from "react"
 import DecimalFormatter from "../helpers/Decimal"
 import { formatOrderCreatedAt } from "../helpers/formatOrderCreatedAt"
+import {
+  ORDERS_CARD_MENU_RAIL_PX,
+  deliverOrderButtonStyles,
+  ordersCardMenuActionIconStyles,
+  paidOrderButtonStyles,
+  payOrderButtonStyles,
+} from "../helpers/ordersCardMenuButtonStyles"
+import { orderIsPaid, type OrderView } from "../helpers/orderView"
 import { OrderItemsModal } from "./OrderItemsModal"
+import { MenuDotsIcon } from "./orders/MenuDotsIcon"
 import { OrderPrintMenuItem } from "./orderTicket/OrderPrintMenuItem"
-import type { ProductType } from "../models/Product"
-import { ORDERS_CARD_MENU_RAIL_PX, ordersCardMenuActionIconStyles } from "../helpers/ordersCardMenuButtonStyles"
-import { payOrder, deleteOrder, deliveryOrder } from "../hooks/useAPI"
 
-interface OrderCreatedAtProps {
-  created_at: string
-  isPaid: boolean
+interface OrdersCardProps {
+  order: OrderView
+  busy: boolean
+  canMerge: boolean
+  onPay: () => void
+  onDelete: () => void
+  onDelivered: () => void
+  onMergeCustomer?: () => void
 }
 
-function OrderCreatedAt({ created_at, isPaid }: OrderCreatedAtProps) {
-  const labelStyle = {
+function OrderCreatedAt({ createdAt, isPaid }: { createdAt: string; isPaid: boolean }) {
+  const textStyle = {
     color: isPaid ? "var(--orders-card-paid-secondary)" : "rgba(255, 255, 255, 0.92)",
     textShadow: isPaid ? undefined : "var(--orders-card-on-teal-text-shadow)",
-  }
-
-  const valueStyle = {
-    color: isPaid ? "var(--orders-card-paid-secondary)" : "rgba(255, 255, 255, 0.92)",
-    textShadow: isPaid ? undefined : "var(--orders-card-on-teal-text-shadow)",
-    whiteSpace: "nowrap" as const,
   }
 
   return (
     <Stack spacing={2} align="center">
-      <Text ta="center" size="xs" fw={400} lh={1.3} style={labelStyle}>
+      <Text ta="center" size="xs" fw={400} lh={1.3} style={textStyle}>
         Criado em:
       </Text>
-      <Text ta="center" size="sm" fw={400} lh={1.3} style={valueStyle}>
-        {formatOrderCreatedAt(created_at)}
+      <Text ta="center" size="sm" fw={400} lh={1.3} style={{ ...textStyle, whiteSpace: "nowrap" }}>
+        {formatOrderCreatedAt(createdAt)}
       </Text>
     </Stack>
   )
 }
 
-function MenuDotsIcon() {
-  return (
-    <Box
-      component="span"
-      style={{
-        display: "inline-flex",
-        transform: "rotate(90deg)",
-        color: "inherit",
-      }}
-    >
-      <EllipsisIcon size={18} fill="currentColor" />
-    </Box>
-  )
-}
-
-const paidButtonStyles = {
-  root: {
-    borderColor: "rgba(0, 0, 0, 0.18)",
-    color: "var(--orders-card-paid-ink)",
-    backgroundColor: "rgba(255, 255, 255, 0.75)",
-    "&:disabled": {
-      opacity: 1,
-      color: "var(--orders-card-paid-ink)",
-      borderColor: "rgba(0, 0, 0, 0.2)",
-      backgroundColor: "rgba(255, 255, 255, 0.85)",
-    },
-  },
-  label: { overflow: "visible" },
-}
-
-const violetButtonStyles = (theme: any) => ({
-  root: {
-    backgroundColor: theme.colors.violet[8],
-    "&:hover": { backgroundColor: theme.colors.violet[9] },
-  },
-  label: { overflow: "visible" },
-})
-
-interface OrdersCardProps {
-  orderId: number
-  customer_name: string
-  order_amount: string
-  paid_value: string
-  observation?: string
-  deliveried?: boolean
-  created_at?: string
-  onPaid?: () => void
-  onDeleted?: () => void
-  onDelivered?: () => void
-  canMerge?: boolean
-  onMergeCustomer?: () => void
-  order_items?: ProductType[]
-}
-
-function OrdersCard({
-  orderId,
-  customer_name,
-  order_amount,
-  paid_value,
-  observation,
-  deliveried,
-  created_at,
-  onPaid,
-  onDeleted,
-  onDelivered,
-  canMerge,
-  onMergeCustomer,
-  order_items,
-}: OrdersCardProps) {
-  const [loading, setLoading] = useState(false)
+function OrdersCard({ order, busy, canMerge, onPay, onDelete, onDelivered, onMergeCustomer }: OrdersCardProps) {
   const [itemsModalOpen, setItemsModalOpen] = useState(false)
-  const amount = parseFloat(String(order_amount ?? 0)) || 0
-  const paid = parseFloat(String(paid_value ?? 0)) || 0
-  const isPaid = paid >= amount
-
-  const handlePay = () => {
-    setLoading(true)
-    payOrder(orderId)
-      .then(() => onPaid?.())
-      .finally(() => setLoading(false))
-  }
-
-  const handleCancelOrder = () => {
-    const value = window.prompt("Digite DELETE para cancelar o pedido.")
-    if (value?.trim() === "DELETE") {
-      setLoading(true)
-      deleteOrder(orderId)
-        .then(() => onDeleted?.())
-        .finally(() => setLoading(false))
-    }
-  }
-
-  const handleDelivered = () => {
-    setLoading(true)
-    deliveryOrder(orderId)
-      .then(() => onDelivered?.())
-      .finally(() => setLoading(false))
-  }
-
+  const isPaid = orderIsPaid(order)
   const cardBg = isPaid ? "var(--orders-card-paid-background-color)" : "var(--orders-card-background-color)"
   const dividerColor = isPaid ? "var(--orders-card-divider-on-paid)" : "var(--orders-card-divider-on-teal)"
-  const productSlices = [{ orderId, items: order_items ?? [], createdAt: created_at, observation }]
-
-  const PaidButton = () => (
-    <Tooltip label="Pedido já pago">
-      <Button
-        fullWidth
-        variant="outline"
-        color="dark"
-        disabled
-        uppercase
-        aria-label="Sinalizar que o pedido já está pago"
-        rightIcon={<CalendarIcon size={18} />}
-        styles={paidButtonStyles}
-      >
-        Pago
-      </Button>
-    </Tooltip>
-  )
-
-  const DeliveredButton = () => (
-    <Tooltip label="Marcar pedido como pronto para entrega">
-      <Button
-        fullWidth
-        variant="filled"
-        color="violet"
-        uppercase
-        disabled={loading}
-        onClick={handleDelivered}
-        aria-label="Marcar pedido como pronto para entrega"
-        leftIcon={
-          <Group spacing={4} noWrap>
-            <CheckIcon size={18} />
-          </Group>
-        }
-        styles={violetButtonStyles}
-      >
-        Pronto
-      </Button>
-    </Tooltip>
-  )
+  const productSlices = [{
+    orderId: order.orderId,
+    items: order.items,
+    createdAt: order.createdAt,
+    observation: order.observation,
+  }]
 
   const renderActionButtons = () => {
+    const deliveredButton = !order.delivered && (
+      <Tooltip label="Marcar pedido como pronto para entrega">
+        <Button
+          fullWidth
+          variant="filled"
+          color="violet"
+          uppercase
+          disabled={busy}
+          onClick={onDelivered}
+          aria-label="Marcar pedido como pronto para entrega"
+          leftIcon={
+            <Group spacing={4} noWrap>
+              <CheckIcon size={18} />
+            </Group>
+          }
+          styles={deliverOrderButtonStyles}
+        >
+          Pronto
+        </Button>
+      </Tooltip>
+    )
+
     if (isPaid) {
       return (
         <Stack spacing="xs">
-          <PaidButton />
-          {!deliveried && <DeliveredButton />}
+          <Tooltip label="Pedido já pago">
+            <Button
+              fullWidth
+              variant="outline"
+              color="dark"
+              disabled
+              uppercase
+              aria-label="Sinalizar que o pedido já está pago"
+              rightIcon={<CalendarIcon size={18} />}
+              styles={paidOrderButtonStyles}
+            >
+              Pago
+            </Button>
+          </Tooltip>
+          {deliveredButton}
         </Stack>
       )
     }
@@ -212,25 +121,19 @@ function OrdersCard({
         <Tooltip label="Registrar pagamento do pedido">
           <Button
             fullWidth
-            loading={loading}
+            loading={busy}
             uppercase
-            onClick={handlePay}
+            onClick={onPay}
             aria-label="Registrar pagamento do pedido"
             color="red"
             variant="filled"
             rightIcon={<CreditCardIcon size={18} />}
-            styles={(theme) => ({
-              root: {
-                backgroundColor: theme.colors.red[8],
-                "&:hover": { backgroundColor: theme.colors.red[9] },
-              },
-              label: { overflow: "visible" },
-            })}
+            styles={payOrderButtonStyles}
           >
             Pagar
           </Button>
         </Tooltip>
-        {!deliveried && <DeliveredButton />}
+        {deliveredButton}
       </Stack>
     )
   }
@@ -249,14 +152,7 @@ function OrdersCard({
       }}
     >
       <Stack spacing={0}>
-        <Box
-          px="sm"
-          pt="xs"
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-          }}
-        >
+        <Box px="sm" pt="xs" style={{ display: "flex", alignItems: "flex-start" }}>
           <Box style={{ width: ORDERS_CARD_MENU_RAIL_PX, flexShrink: 0 }} aria-hidden />
           <Stack spacing={4} align="center" style={{ flex: 1, minWidth: 0 }}>
             <Text
@@ -265,13 +161,13 @@ function OrdersCard({
               size="md"
               style={{ color: isPaid ? "var(--orders-card-paid-ink)" : "var(--orders-card-teal-title-color)" }}
             >
-              {customer_name}
+              {order.customerName}
             </Text>
-            {created_at && <OrderCreatedAt created_at={created_at} isPaid={isPaid} />}
+            {order.createdAt && <OrderCreatedAt createdAt={order.createdAt} isPaid={isPaid} />}
             <Text ta="center" fw={700} fz="xl" style={{ color: isPaid ? "var(--orders-card-paid-ink)" : "var(--orders-card-on-teal-primary)" }}>
-              {DecimalFormatter.format(amount)}
+              {DecimalFormatter.format(order.amount)}
             </Text>
-            {observation && (
+            {order.observation && (
               <Group spacing={6} position="center" noWrap>
                 <InfoIcon size={12} fill={isPaid ? "#470404" : "rgba(255,230,200,0.95)"} />
                 <Text
@@ -283,7 +179,7 @@ function OrdersCard({
                     whiteSpace: "pre-wrap",
                   }}
                 >
-                  {observation}
+                  {order.observation}
                 </Text>
               </Group>
             )}
@@ -302,16 +198,16 @@ function OrdersCard({
                 </ActionIcon>
               </Menu.Target>
               <Menu.Dropdown>
-                <Menu.Item color="red" onClick={handleCancelOrder}>
+                <Menu.Item color="red" onClick={onDelete}>
                   Excluir pedido
                 </Menu.Item>
                 <Menu.Item onClick={() => setItemsModalOpen(true)} aria-label="Exibir itens do pedido em um modal">
                   Exibir itens
                 </Menu.Item>
                 <OrderPrintMenuItem
-                  customerName={customer_name}
+                  customerName={order.customerName}
                   orders={productSlices}
-                  totalAmount={amount}
+                  totalAmount={order.amount}
                 />
                 {canMerge && onMergeCustomer && (
                   <Menu.Item onClick={onMergeCustomer}>Agrupar pedidos do cliente</Menu.Item>
@@ -324,7 +220,7 @@ function OrdersCard({
         <OrderItemsModal
           opened={itemsModalOpen}
           onClose={() => setItemsModalOpen(false)}
-          title={`Itens — ${customer_name}`}
+          title={`Itens — ${order.customerName}`}
           slices={productSlices}
         />
 

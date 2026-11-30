@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import ProductModal from "./ProductModal";
 import { Box, Button, Group } from "@mantine/core";
-import Product, { ProductType } from "../../../models/Product";
+import Product, { ProductDetails } from "../../../models/Product";
 import { useDisclosure } from "../../../ui";
 import { createProduct } from "../../../hooks/useAPI";
 
@@ -9,7 +9,7 @@ function AddProductModal() {
   const [opened, { open, close }] = useDisclosure(false);
   const navigate = useNavigate()
 
-  const handleSubmit = (values: ProductType) => {
+  const handleSubmit = (values: ProductDetails) => {
     createProduct(values).then(() => refreshPage())
   }
 

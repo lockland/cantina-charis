@@ -1,4 +1,4 @@
-import ProductListItem from "../../../models/Product";
+import ProductListItem, { ProductDetails } from "../../../models/Product";
 import { Button, Group, Modal, Space } from "@mantine/core";
 import { AppTextInput, CurrencyNumberInput, useForm, useMediaQuery } from "../../../ui";
 import { RealIcon } from "../cash/RealIcon";
@@ -7,11 +7,12 @@ interface ModalProps {
   product: ProductListItem
   modalTitle: string
   opened: boolean
-  closeModal: any
-  onSubmit: any
+  submitting?: boolean
+  closeModal: () => void
+  onSubmit: (values: ProductDetails) => void
 }
 
-function ProductModal({ product, opened, closeModal, onSubmit, modalTitle }: ModalProps) {
+function ProductModal({ product, opened, closeModal, onSubmit, modalTitle, submitting = false }: ModalProps) {
   const isMobile = useMediaQuery("(max-width: 787px)");
 
   const form = useForm({
@@ -60,7 +61,7 @@ function ProductModal({ product, opened, closeModal, onSubmit, modalTitle }: Mod
           {...form.getInputProps('product_price')}
         />
         <Group mt="md">
-          <Button fullWidth type="submit">Salvar</Button>
+          <Button fullWidth type="submit" loading={submitting}>Salvar</Button>
         </Group>
       </form>
     </Modal>

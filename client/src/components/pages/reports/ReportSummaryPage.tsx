@@ -1,10 +1,9 @@
-import { Text } from "@mantine/core"
 import { useEffect, useState } from "react"
 import { getEventsSummary } from "../../../hooks/useAPI"
-import ReportEntry from "../../../models/ReportEntry"
+import ReportEntry, { type ReportEntryData } from "../../../models/ReportEntry"
 import ReportEntries from "../../../models/ReportsEntries"
 import ReportSummariesTab from "./ReportSummariesTab"
-import BackToReportsLink from "./BackToReportsLink"
+import { ReportPageFrame } from "./ReportPageFrame"
 
 export default function ReportSummaryPage() {
   const [summaryRows, setSummaryRows] = useState(new ReportEntries())
@@ -18,7 +17,7 @@ export default function ReportSummaryPage() {
       .then((response: unknown) => {
         const list = new ReportEntries()
         if (Array.isArray(response)) {
-          response.forEach((entryData) => list.push(ReportEntry.buildFromData(entryData as Parameters<typeof ReportEntry.buildFromData>[0])))
+          response.forEach((entryData) => list.push(ReportEntry.buildFromData(entryData as ReportEntryData)))
         }
         setSummaryRows(list)
       })
@@ -27,11 +26,8 @@ export default function ReportSummaryPage() {
   }, [])
 
   return (
-    <>
-      <BackToReportsLink />
-      {loading && <Text c="dimmed">Carregando...</Text>}
-      {error && <Text c="red" mb="md">{error}</Text>}
-      {!loading && !error && <ReportSummariesTab summaryRows={summaryRows} />}
-    </>
+    <ReportPageFrame loading={loading} error={error}>
+      <ReportSummariesTab summaryRows={summaryRows} />
+    </ReportPageFrame>
   )
 }

@@ -3,7 +3,7 @@ import "./NavBar.css"
 import { CloseBtn } from "./CloseBtn";
 import { Container } from "@mantine/core";
 import { useState } from "react";
-import { useSharedContext } from "../../hooks/useSharedContext";
+import { useSession } from "../../hooks/useSession";
 
 interface NavBarProps {
   maw: string
@@ -11,7 +11,7 @@ interface NavBarProps {
 
 function NavBar({ maw }: NavBarProps) {
   const [open, setOpen] = useState(false)
-  const { role, openEvent, openEventHydrated } = useSharedContext()
+  const { role, openEvent, openEventHydrated } = useSession()
   const isViewer = role === "viewer"
   const hasOpenEvent = openEventHydrated && openEvent.event_id > 0
 

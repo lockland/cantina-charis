@@ -1,28 +1,37 @@
-import { Box, Button, Group, Space, Table, Text, Title } from "@mantine/core";
-import { AppTextarea } from "../../../ui";
-import { deliveryOrder, getPendingOrders } from "../../../hooks/useAPI";
-import { useOrdersSocket } from "../../../hooks/useOrdersSocket";
+import { Box, Button, Group, Space, Table, Text, Title } from "@mantine/core"
+import { AppTextarea } from "../../../ui"
+import { deliveryOrder, getPendingOrders } from "../../../hooks/useAPI"
+import { useOrdersSocket } from "../../../hooks/useOrdersSocket"
 import {
   notifyNewOrderFromCashRegister,
   primeKitchenAudioFromUserGesture,
-} from "../../../helpers/newOrderKitchenSignal";
-import CustomSimpleGrid from "../../CustomSimpleGrid";
-import { useCallback, useEffect, useState } from "react";
-import Order, { OrderListItem } from "../../../models/Order";
-import { ProductType } from "../../../models/Product";
-import { useSharedContext } from "../../../hooks/useSharedContext";
+} from "../../../helpers/newOrderKitchenSignal"
+import CustomSimpleGrid from "../../CustomSimpleGrid"
+import { useCallback, useEffect, useState } from "react"
+import type { OrderApiRecord } from "../../../models/Order"
+import type { ProductType } from "../../../models/Product"
+import { orderViewFromApi, type OrderView } from "../../../helpers/orderView"
+import DecimalFormatter from "../../../helpers/Decimal"
+import { useSession } from "../../../hooks/useSession"
+
+function ordersFromPayload(payload: unknown): OrderView[] {
+  if (!Array.isArray(payload)) {
+    return []
+  }
+  return payload.map((record) => orderViewFromApi(record as OrderApiRecord))
+}
 
 function Orders() {
-  const [orders, setOrders] = useState<OrderListItem[]>([])
-  const { openEvent, openEventHydrated } = useSharedContext()
+  const [orders, setOrders] = useState<OrderView[]>([])
+  const { openEvent, openEventHydrated } = useSession()
   const eventId = openEvent.event_id
 
   const fetchOrders = useCallback(() => {
     if (!openEventHydrated || eventId <= 0) {
       return
     }
-    getPendingOrders(eventId).then((response: OrderListItem[]) => {
-      setOrders(response.map((orderData) => Order.buildFromData(orderData)))
+    getPendingOrders(eventId).then((response: unknown) => {
+      setOrders(ordersFromPayload(response))
     })
   }, [eventId, openEventHydrated])
 
@@ -40,8 +49,8 @@ function Orders() {
 
   useOrdersSocket(eventId, fetchOrders, notifyNewOrderFromCashRegister)
 
-  const handleOnClick = (id: number) => {
-    deliveryOrder(id).then(() => fetchOrders())
+  const markDelivered = (orderId: number) => {
+    deliveryOrder(orderId).then(() => fetchOrders())
   }
 
   return (
@@ -50,16 +59,15 @@ function Orders() {
         Toque ou clique uma vez nesta página para ativar o som de novo pedido (exigência do navegador).
       </Text>
       <CustomSimpleGrid cols={5}>
-      {orders.map((order: OrderListItem, index: number) => {
-        return (
-          <Box key={index}>
+        {orders.map((order) => (
+          <Box key={order.orderId}>
             <Box bg="var(--generic-blue)" py="sm">
-              <Title order={2} align="center">{order.customer.customer_name}</Title>
-              <Text align="center">{order.getFormattedAmount()}</Text>
+              <Title order={2} align="center">{order.customerName}</Title>
+              <Text align="center">{DecimalFormatter.format(order.amount)}</Text>
             </Box>
             <Box bg="var(--generic-blue)" p="sm">
               <Group w="100%" position="right" mb="md">
-                <Button onClick={() => handleOnClick(order.order_id)} fullWidth>Pronto</Button>
+                <Button onClick={() => markDelivered(order.orderId)} fullWidth>Pronto</Button>
               </Group>
 
               {order.observation && (
@@ -71,7 +79,6 @@ function Orders() {
                     defaultValue={order.observation}
                     readOnly
                   />
-
                   <Space mt="xl" />
                 </Box>
               )}
@@ -84,24 +91,21 @@ function Orders() {
                   </tr>
                 </thead>
                 <tbody>
-                  {order.order_items.map((item: ProductType) =>
+                  {order.items.map((item: ProductType) => (
                     <tr key={item.product.product_id}>
                       <td>{item.product.product_name}</td>
                       <td>{item.quantity}</td>
                     </tr>
-                  )}
+                  ))}
                 </tbody>
               </Table>
               <Space />
             </Box>
           </Box>
-        )
-      }
-      )}
-
+        ))}
       </CustomSimpleGrid>
     </Box>
-  );
+  )
 }
 
 export default Orders

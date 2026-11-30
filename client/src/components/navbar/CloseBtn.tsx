@@ -2,12 +2,12 @@ import { ActionIcon } from "@mantine/core";
 import { ShutdownIcon } from "./shutdown-icon";
 import { useNavigate } from "react-router-dom";
 import { closeEvent } from "../../hooks/useAPI";
-import { useSharedContext } from "../../hooks/useSharedContext";
+import { useSession } from "../../hooks/useSession";
 import Event from "../../models/Event";
 
 
 export function CloseBtn() {
-  const { openEvent, setOpenEvent, setHomePage } = useSharedContext()
+  const { openEvent, setOpenEvent, setHomePage } = useSession()
   const navigate = useNavigate()
 
   const handleOnClick = (): void => {

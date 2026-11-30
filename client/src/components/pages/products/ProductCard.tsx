@@ -1,21 +1,29 @@
 import { ActionIcon, Box, CloseButton, Group, Switch, Title, Tooltip } from "@mantine/core"
+import { useState } from "react"
 import EditIcon from "./EditIcon"
-import EditProductModal from "./EditProductModal";
-import { useDisclosure } from "../../../ui";
-import Product from "../../../models/Product";
-import { toggleProductStatus, deleteProduct } from "../../../hooks/useAPI";
+import EditProductModal from "./EditProductModal"
+import { useDisclosure } from "../../../ui"
+import Product from "../../../models/Product"
+import { toggleProductStatus, deleteProduct } from "../../../hooks/useAPI"
+import { ConfirmTypedDeleteModal } from "../../orders/ConfirmTypedDeleteModal"
 
 function ProductCard({ product, onDeleted }: { product: Product; onDeleted?: () => void }) {
-  const [opened, { open, close }] = useDisclosure(false);
+  const [opened, { open, close }] = useDisclosure(false)
+  const [deleteOpened, setDeleteOpened] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const handleOnChange = () => {
     toggleProductStatus(product.id)
   }
 
-  const handleDelete = () => {
-    const value = window.prompt("Digite DELETE para excluir o produto.")
-    if (value?.trim() === "DELETE") {
-      deleteProduct(product.id).then(() => onDeleted?.())
+  const confirmDelete = async () => {
+    setDeleting(true)
+    try {
+      await deleteProduct(product.id)
+      setDeleteOpened(false)
+      onDeleted?.()
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -25,11 +33,21 @@ function ProductCard({ product, onDeleted }: { product: Product; onDeleted?: () 
         <CloseButton
           style={{ position: "absolute", top: 8, right: 8 }}
           size="sm"
-          onClick={handleDelete}
+          onClick={() => setDeleteOpened(true)}
           aria-label="Excluir produto"
         />
       </Tooltip>
-      <EditProductModal product={product} opened={opened} closeModal={close} />
+      <EditProductModal product={product} opened={opened} closeModal={close} onSaved={() => onDeleted?.()} />
+      <ConfirmTypedDeleteModal
+        opened={deleteOpened}
+        title="Excluir produto"
+        description="O produto será excluído. Esta ação não pode ser desfeita."
+        submitting={deleting}
+        onCancel={() => {
+          if (!deleting) setDeleteOpened(false)
+        }}
+        onConfirm={() => void confirmDelete()}
+      />
 
       <Box bg="var(--generic-blue)" p="sm" mih={100}>
         <Title order={2}>{product.name}</Title>

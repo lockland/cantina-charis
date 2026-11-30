@@ -1,12 +1,12 @@
 
 import InitialPage from "./InitialPage";
 import CashPage from "../cash/Cash"
-import { useSharedContext } from "../../../hooks/useSharedContext"
+import { useSession } from "../../../hooks/useSession"
 import { Center, Loader } from "@mantine/core"
 
 function Home() {
 
-  const { homePage, setHomePage, openEventHydrated } = useSharedContext()
+  const { homePage, setHomePage, openEventHydrated } = useSession()
 
   if (!openEventHydrated) {
     return (

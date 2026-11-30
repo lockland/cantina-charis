@@ -1,37 +1,27 @@
+import { requestApi } from '../helpers/apiTransport';
+import { readApiResult } from '../helpers/readApiResult';
 import Event, { EventType } from '../models/Event';
-import { OrderFormValues } from '../models/Order';
+import { OrderApiRecord, OrderFormValues } from '../models/Order';
 import { OutgoingType } from '../models/Outgoing';
-import { ProductDetails, ProductType } from '../models/Product';
-
-function throwIfUnauthorized(status: number): void {
-  if (status === 401) {
-    window.location.reload()
-    throw new Error('Unauthorized')
-  }
-}
+import { CustomerType } from '../models/Customer';
+import { ProductDetails } from '../models/Product';
+import type CustomerConsumption from '../models/CustomerPayment';
 
 const jsonHeaders = { 'Content-Type': 'application/json' }
 
-const fetcher = async (url: string, options: any = {}) => {
-  const res = await fetch(url, { ...options, credentials: 'include' as RequestCredentials })
-  throwIfUnauthorized(res.status)
-
-  const payload = await res.json()
-
-  if (!res.ok) {
-    if (payload?.code === 'EVENT_CLOSED') {
-      window.location.href = '/'
-      throw new Error(payload.error || 'evento fechado')
-    }
-
-    const message = payload?.error || payload?.message || res.statusText
-    throw new Error(message)
-  }
-
-  return payload
+async function fetcher<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const { status, body } = await requestApi(url, options)
+  return readApiResult(status, body) as T
 }
 
-function fetcherJson(method: 'POST' | 'PUT', url: string, body: unknown) {
+function openEventFromPayload(payload: unknown): Event {
+  if (!Array.isArray(payload) || payload.length === 0) {
+    return new Event()
+  }
+  return Event.buildFromData(payload[0] as EventType)
+}
+
+function fetcherJson<T>(method: 'POST' | 'PUT', url: string, body: unknown): Promise<T> {
   return fetcher(url, {
     method,
     headers: jsonHeaders,
@@ -40,27 +30,22 @@ function fetcherJson(method: 'POST' | 'PUT', url: string, body: unknown) {
 }
 
 export function getAuthMe(): Promise<{ role: string; username: string }> {
-  return fetcher('/api/auth/me')
+  return fetcher<{ role: string; username: string }>('/api/auth/me')
 }
 
 export function getOpenEvent(): Promise<Event> {
   return fetcher("/api/events?open=true")
-    .then((events: unknown) => {
-      if (!Array.isArray(events) || events.length === 0) {
-        return new Event()
-      }
-      return Event.buildFromData(events[0] as EventType)
-    })
+    .then(openEventFromPayload)
     .catch(() => new Event())
 }
 
 /** All events (open and closed) for comboboxes/reports. */
 export function getAllEvents() {
-  return fetcher("/api/events")
+  return fetcher<EventType[]>("/api/events")
 }
 
 export function createEvent(values: EventType) {
-  return fetcherJson('POST', '/api/events', values)
+  return fetcherJson<EventType>('POST', '/api/events', values)
 }
 
 export function closeEvent(eventId: number) {
@@ -72,15 +57,15 @@ export function createOutgoing(values: OutgoingType) {
 }
 
 export function getOutgoings() {
-  return fetcher("/api/outgoings")
+  return fetcher<OutgoingType[]>("/api/outgoings")
 }
 
 export function getCustomerNames() {
-  return fetcher("/api/customers")
+  return fetcher<CustomerType[]>("/api/customers")
 }
 
 export function getEnabledProducts() {
-  return fetcher("/api/products/enabled")
+  return fetcher<ProductDetails[]>("/api/products/enabled")
 }
 
 export function createOrder(values: OrderFormValues) {
@@ -88,7 +73,7 @@ export function createOrder(values: OrderFormValues) {
 }
 
 export function getOrders(eventId: number) {
-  return fetcher(`/api/events/${eventId}/orders`)
+  return fetcher<OrderApiRecord[]>(`/api/events/${eventId}/orders`)
 }
 
 export function getOutgoingsByEvent(eventId: number) {
@@ -114,21 +99,15 @@ export function deliveryOrder(orderId: number) {
 }
 
 export function getProducts() {
-  return fetcher("/api/products/")
+  return fetcher<ProductDetails[]>("/api/products/")
 }
 
-export function createProduct(values: ProductType) {
+export function createProduct(values: ProductDetails) {
   return fetcherJson('POST', '/api/products', values)
 }
 
 export function deleteProduct(productId: number) {
-  return fetch(`/api/products/${productId}`, { method: "DELETE", credentials: "include" }).then(
-    (res) => {
-      throwIfUnauthorized(res.status)
-      if (res.status === 204 || res.ok) return
-      return res.json().then(() => {}, () => {})
-    }
-  )
+  return fetcher(`/api/products/${productId}`, { method: "DELETE" })
 }
 
 export function toggleProductStatus(productId: number) {
@@ -168,5 +147,5 @@ export function getBalance(days: number) {
 }
 
 export function getCustomerConsumption(customerId: string) {
-  return fetcher(`/api/reports/consumption/${customerId}`)
+  return fetcher<CustomerConsumption[]>(`/api/reports/consumption/${customerId}`)
 }

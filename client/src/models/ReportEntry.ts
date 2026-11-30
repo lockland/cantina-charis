@@ -1,62 +1,42 @@
 import DecimalFormatter from "../helpers/Decimal"
+import { moneyAmount } from "../helpers/money"
 
-interface ReportEntryType {
-  event_id: number,
-  event_name: string,
-  open_amount: any,
-  incoming: any,
-  outgoing: any,
-  debits: any,
-  balance: any,
-  liquid_funds: any
-  created_at?: Date,
+export interface ReportEntryData {
+  event_id: number
+  event_name: string
+  open_amount: unknown
+  incoming: unknown
+  outgoing: unknown
+  debits: unknown
+  balance: unknown
+  liquid_funds: unknown
+  created_at?: string | Date
 }
 
 export default class ReportEntry {
   constructor(
     public event_id: number,
     public event_name: string,
-    public open_amount: any,
-    public incoming: any,
-    public outgoing: any,
-    public debits: any,
-    public balance: any,
-    public liquid_funds: any,
-    public created_at?: Date
+    public open_amount: number,
+    public incoming: number,
+    public outgoing: number,
+    public debits: number,
+    public balance: number,
+    public liquid_funds: number,
+    public created_at?: Date,
+  ) {}
 
-  ) {
-    this.event_id = event_id
-    this.event_name = event_name
-    this.open_amount = parseFloat(open_amount)
-    this.created_at = new Date(created_at || "")
-    this.incoming = parseFloat(incoming)
-    this.outgoing = parseFloat(outgoing)
-    this.debits = parseFloat(debits)
-    this.balance = parseFloat(balance)
-    this.liquid_funds = parseFloat(liquid_funds)
-  }
-
-  static buildFromData({
-    event_id,
-    event_name,
-    open_amount,
-    created_at,
-    incoming,
-    outgoing,
-    debits,
-    balance,
-    liquid_funds
-  }: ReportEntryType): ReportEntry {
+  static buildFromData(data: ReportEntryData): ReportEntry {
     return new ReportEntry(
-      event_id,
-      event_name,
-      open_amount,
-      incoming,
-      outgoing,
-      debits,
-      balance,
-      liquid_funds,
-      created_at
+      data.event_id,
+      data.event_name,
+      moneyAmount(data.open_amount),
+      moneyAmount(data.incoming),
+      moneyAmount(data.outgoing),
+      moneyAmount(data.debits),
+      moneyAmount(data.balance),
+      moneyAmount(data.liquid_funds),
+      new Date(data.created_at || ""),
     )
   }
 
@@ -85,6 +65,6 @@ export default class ReportEntry {
   }
 
   getFormattedCreatedAt(): string | undefined {
-    return this.created_at?.toLocaleDateString('pt-BR')
+    return this.created_at?.toLocaleDateString("pt-BR")
   }
 }

@@ -14,13 +14,13 @@ import Debits from './components/pages/debits/Debits';
 import Home from './components/pages/home/Home';
 import { Container, Space } from '@mantine/core';
 
-import { useSharedContext } from "./hooks/useSharedContext"
+import { useSession } from "./hooks/useSession"
 import { useEffect } from 'react';
 import { getAuthMe, getOpenEvent } from './hooks/useAPI';
 import Event from './models/Event';
 
 function ViewerRouteGuard({ children }: { children: React.ReactNode }) {
-  const { role } = useSharedContext()
+  const { role } = useSession()
   const location = useLocation()
   const navigate = useNavigate()
   useEffect(() => {
@@ -35,7 +35,7 @@ function ViewerRouteGuard({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
-  const { setHomePage, setRole, setOpenEvent, setOpenEventHydrated } = useSharedContext()
+  const { setHomePage, setRole, setOpenEvent, setOpenEventHydrated } = useSession()
 
   useEffect(() => {
     getAuthMe()

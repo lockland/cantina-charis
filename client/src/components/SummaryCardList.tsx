@@ -1,14 +1,14 @@
 import SummaryCard from "./SummaryCard"
 import { useState } from "react"
-import { useSharedContext } from "../hooks/useSharedContext"
+import { useCashCart } from "../hooks/useCashCart"
 import CustomSimpleGrid from "./CustomSimpleGrid"
 import { useFormContext } from "../hooks/formContext"
 
-function SummaryCardList({ setButtonDisabled }: any) {
+function SummaryCardList({ setButtonDisabled }: { setButtonDisabled: (disabled: boolean) => void }) {
   const [changeOfMoney, setChangeOfMoney] = useState(0.00)
   const [paidAmount, setPaidAmount] = useState(0.00)
 
-  const { orderAmount, setOrderAmount } = useSharedContext()
+  const { orderAmount, setOrderAmount } = useCashCart()
   const form = useFormContext()
 
   const handleOnChange = (value: number): void => {

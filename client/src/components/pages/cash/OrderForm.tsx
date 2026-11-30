@@ -7,7 +7,8 @@ import { FormProvider, useForm } from "../../../hooks/formContext"
 import { useEffect, useState } from "react"
 import { OrderFormValues } from "../../../models/Order"
 import { createOrder } from "../../../hooks/useAPI"
-import { useSharedContext } from "../../../hooks/useSharedContext"
+import { useCashCart } from "../../../hooks/useCashCart"
+import { useSession } from "../../../hooks/useSession"
 import { showNotification } from "../../../ui"
 import { OrderObservationModal } from "./OrderObservationModal"
 
@@ -17,7 +18,8 @@ function OrderForm() {
   const [pendingOrder, setPendingOrder] = useState<OrderFormValues | null>(null)
   const [observation, setObservation] = useState("")
   const [submitting, setSubmitting] = useState(false)
-  const { openEvent, openEventHydrated, setOrderAmount, setOrderItemList } = useSharedContext()
+  const { openEvent, openEventHydrated } = useSession()
+  const { setOrderAmount, setOrderItemList } = useCashCart()
 
   const form = useForm({
     initialValues: {

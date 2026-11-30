@@ -1,30 +1,43 @@
-import { updateProduct } from "../../../hooks/useAPI";
-import Product, { ProductDetails } from "../../../models/Product";
-import ProductModal from "./ProductModal";
+import { useState } from "react"
+import { updateProduct } from "../../../hooks/useAPI"
+import Product, { ProductDetails } from "../../../models/Product"
+import { showNotification } from "../../../ui"
+import ProductModal from "./ProductModal"
 
 interface EditModalProps {
   product: Product
   opened: boolean
-  closeModal: any
+  closeModal: () => void
+  onSaved: () => void
 }
 
-function EditProductModal({ product, opened, closeModal }: EditModalProps) {
-  const handleSubmit = (values: ProductDetails) => {
-    console.log(values)
-    product.name = values.product_name
-    product.price = values.product_price
+function EditProductModal({ product, opened, closeModal, onSaved }: EditModalProps) {
+  const [submitting, setSubmitting] = useState(false)
 
-    updateProduct(values)
-    closeModal()
+  const handleSubmit = async (values: ProductDetails) => {
+    setSubmitting(true)
+    try {
+      await updateProduct(values)
+      onSaved()
+      closeModal()
+    } catch (error) {
+      showNotification({
+        title: "Falha ao salvar produto",
+        message: error instanceof Error ? error.message : "Não foi possível salvar o produto",
+        color: "red",
+      })
+    } finally {
+      setSubmitting(false)
+    }
   }
-
 
   return (
     <ProductModal
       modalTitle="Editar produto"
-      onSubmit={handleSubmit}
+      onSubmit={(values) => void handleSubmit(values)}
       product={product}
       opened={opened}
+      submitting={submitting}
       closeModal={closeModal}
     />
   )

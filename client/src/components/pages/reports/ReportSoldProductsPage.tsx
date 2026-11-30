@@ -1,10 +1,10 @@
-import { Text } from "@mantine/core"
 import { useCallback, useEffect, useState } from "react"
-import BackToReportsLink from "./BackToReportsLink"
 import { getAllEvents, getOrders } from "../../../hooks/useAPI"
+import type { EventType } from "../../../models/Event"
 import DecimalFormatter from "../../../helpers/Decimal"
-import { SoldProductRow, buildSoldProductRows } from "./soldProductsReport"
+import { SoldProductRow, buildSoldProductRows, type OrderForReport } from "./soldProductsReport"
 import ReportSoldProductsTab from "./ReportSoldProductsTab"
+import { ReportPageFrame } from "./ReportPageFrame"
 
 export default function ReportSoldProductsPage() {
   const [eventOptions, setEventOptions] = useState<{ value: string; label: string }[]>([])
@@ -17,8 +17,8 @@ export default function ReportSoldProductsPage() {
     setLoading(true)
     setError(null)
     getAllEvents()
-      .then((response: { event_id: number; event_name: string }[]) => {
-        setEventOptions(response.map((e) => ({ value: String(e.event_id), label: e.event_name })))
+      .then((response: EventType[]) => {
+        setEventOptions(response.map((event) => ({ value: String(event.event_id), label: event.event_name })))
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Erro ao carregar"))
       .finally(() => setLoading(false))
@@ -29,7 +29,7 @@ export default function ReportSoldProductsPage() {
       if (!eventId) return
       const eventName = eventOptions.find((o) => o.value === eventId)?.label ?? ""
       const orders = await getOrders(Number(eventId))
-      const { rows, total } = buildSoldProductRows(orders, eventName)
+      const { rows, total } = buildSoldProductRows(orders as OrderForReport[], eventName)
       setSoldProductsRows(rows)
       setSoldProductsTotal(DecimalFormatter.format(total))
     },
@@ -37,18 +37,13 @@ export default function ReportSoldProductsPage() {
   )
 
   return (
-    <>
-      <BackToReportsLink />
-      {loading && <Text c="dimmed">Carregando...</Text>}
-      {error && <Text c="red" mb="md">{error}</Text>}
-      {!loading && !error && (
-        <ReportSoldProductsTab
-          eventOptions={eventOptions}
-          soldProductsRows={soldProductsRows}
-          soldProductsTotal={soldProductsTotal}
-          onEventSelect={handleEventSelect}
-        />
-      )}
-    </>
+    <ReportPageFrame loading={loading} error={error}>
+      <ReportSoldProductsTab
+        eventOptions={eventOptions}
+        soldProductsRows={soldProductsRows}
+        soldProductsTotal={soldProductsTotal}
+        onEventSelect={handleEventSelect}
+      />
+    </ReportPageFrame>
   )
 }

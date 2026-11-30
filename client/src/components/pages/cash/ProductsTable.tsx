@@ -1,11 +1,11 @@
 import { Box, Table, Text } from "@mantine/core"
 import { useFormContext } from "../../../hooks/formContext";
-import { useSharedContext } from "../../../hooks/useSharedContext";
+import { useCashCart } from "../../../hooks/useCashCart";
 import OrderItemRow from "../../../models/OrderItemRow";
 
 function ProductsTable() {
   const form = useFormContext()
-  const { orderItemList } = useSharedContext()
+  const { orderItemList } = useCashCart()
 
   const error = form.getInputProps("products")["error"]
 
