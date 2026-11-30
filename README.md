@@ -32,7 +32,7 @@ O `Makefile` na raiz já chama `yarn build` dentro de `client`.
 
 ## Impressão local
 
-O servidor disponibiliza as rotas de impressão CUPS em `http://localhost:4013`, em paralelo ao servidor principal da aplicação:
+Com a flag `-printer`, o servidor disponibiliza as rotas de impressão CUPS em `http://localhost:4013`, em paralelo ao servidor principal da aplicação. Sem essa flag, o processo escuta apenas a porta da aplicação.
 
 - `GET /` verifica o serviço e informa a versão.
 - `GET /printers` lista as impressoras instaladas no CUPS.

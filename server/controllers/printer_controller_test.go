@@ -48,7 +48,7 @@ func (s fakePrinterService) Print(invoice, printer, manufacturer string, columns
 func TestPrinterRoutes(t *testing.T) {
 	app := fiber.New()
 	printed := &recordedPrint{}
-	ConfigurePrinterRoutes(app, fakePrinterService{
+	RegisterPrinterRoutes(app, fakePrinterService{
 		printers:  []string{"Epson"},
 		jobID:     "Epson-7",
 		lastPrint: printed,
@@ -84,7 +84,7 @@ func TestPrinterRoutes(t *testing.T) {
 
 func TestPrinterRoutesReturnErrors(t *testing.T) {
 	app := fiber.New()
-	ConfigurePrinterRoutes(app, fakePrinterService{err: errors.New("CUPS unavailable")})
+	RegisterPrinterRoutes(app, fakePrinterService{err: errors.New("CUPS unavailable")})
 
 	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/printers", nil))
 	require.NoError(t, err)

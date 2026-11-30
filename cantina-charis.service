@@ -13,7 +13,7 @@ Environment="ADMIN_PASSWORD="
 Environment="VIEWER_PASSWORD="
 Type=simple
 WorkingDirectory=/home/thaise/cantina-charis
-ExecStart=/home/thaise/cantina-charis/cantina-charis
+ExecStart=/home/thaise/cantina-charis/cantina-charis -printer
 Restart=always
 RestartSec=5
 
