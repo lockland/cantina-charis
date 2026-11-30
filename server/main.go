@@ -14,6 +14,7 @@ import (
 func main() {
 	dbPath := flag.String("db", "./cantina.db", "caminho do arquivo do banco SQLite")
 	serverPort := flag.String("port", "8080", "porta do servidor HTTP")
+	startPrinterServer := flag.Bool("printer", false, "inicia o servidor de impressão em 127.0.0.1")
 	flag.Parse()
 
 	database.Connect(*dbPath)
@@ -21,6 +22,19 @@ func main() {
 	app := fiber.New(config.FiberConfig())
 	config.Configure(app)
 
+	if *startPrinterServer {
+		startPrinterServerGoroutine()
+	}
+
+	port := os.Getenv("API_PORT")
+	if port == "" {
+		port = *serverPort
+	}
+
+	log.Fatal(app.Listen(":" + port))
+}
+
+func startPrinterServerGoroutine() {
 	printerPort := os.Getenv("PRINTER_PORT")
 	if printerPort == "" {
 		printerPort = "4013"
@@ -36,11 +50,4 @@ func main() {
 			log.Printf("servidor de impressão encerrado: %v", err)
 		}
 	}()
-
-	port := os.Getenv("API_PORT")
-	if port == "" {
-		port = *serverPort
-	}
-
-	log.Fatal(app.Listen(":" + port))
 }

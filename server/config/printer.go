@@ -9,8 +9,8 @@ import (
 	"github.com/lockland/cantina-charis/server/service"
 )
 
-// ConfigurePrinter wires the local printer HTTP server.
-// The origins are the iFood order manager and the local app, which call this process directly.
+// ConfigurePrinter liga o servidor local de impressão.
+// As origens são o gestor de pedidos do iFood e a aplicação local, que chamam este processo direto.
 func ConfigurePrinter(app *fiber.App) {
 	app.Use(logger.New())
 	app.Use(cors.New(cors.Config{
