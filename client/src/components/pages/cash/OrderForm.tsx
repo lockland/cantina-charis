@@ -1,23 +1,22 @@
-import { Box, Button, Group, Modal } from "@mantine/core"
+import { Box, Button } from "@mantine/core"
 import OrderItemInputs from "./OrderItemInputs"
 import ProductsTable from "./ProductsTable"
 import SummaryCardList from "../../SummaryCardList"
 import OrderItemRow from "../../../models/OrderItemRow"
 import { FormProvider, useForm } from "../../../hooks/formContext"
-import { type FormEvent, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { OrderFormValues } from "../../../models/Order"
 import { createOrder } from "../../../hooks/useAPI"
 import { useSharedContext } from "../../../hooks/useSharedContext"
-import { AppTextarea, showNotification, useMediaQuery } from "../../../ui"
+import { showNotification } from "../../../ui"
+import { OrderObservationModal } from "./OrderObservationModal"
 
 function OrderForm() {
-
   const [buttonDisabled, setButtonDisabled] = useState(true)
   const [cashSessionVersion, setCashSessionVersion] = useState(0)
   const [pendingOrder, setPendingOrder] = useState<OrderFormValues | null>(null)
   const [observation, setObservation] = useState("")
   const [submitting, setSubmitting] = useState(false)
-  const isMobile = useMediaQuery("(max-width: 787px)")
   const { openEvent, openEventHydrated, setOrderAmount, setOrderItemList } = useSharedContext()
 
   const form = useForm({
@@ -85,44 +84,16 @@ function OrderForm() {
     }
   }
 
-  const handleObservationSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    void handleConfirmOrder()
-  }
-
   return (
     <Box>
-      <Modal
+      <OrderObservationModal
         opened={pendingOrder !== null}
-        onClose={handleCancelObservation}
-        title="Observação do pedido"
-        fullScreen={isMobile}
-        transitionProps={{ transition: "fade", duration: 200 }}
-        closeOnClickOutside={!submitting}
-        closeOnEscape={!submitting}
-        withCloseButton={!submitting}
-      >
-        <form onSubmit={handleObservationSubmit}>
-          <AppTextarea
-            size="md"
-            label="Observação"
-            placeholder="Digite uma observação (opcional)"
-            value={observation}
-            onChange={(event) => setObservation(event.currentTarget.value)}
-            minRows={3}
-            autosize
-            disabled={submitting}
-          />
-          <Group position="right" mt="md">
-            <Button type="button" variant="default" onClick={handleCancelObservation} disabled={submitting}>
-              Cancelar
-            </Button>
-            <Button type="submit" data-autofocus loading={submitting}>
-              Registrar pedido
-            </Button>
-          </Group>
-        </form>
-      </Modal>
+        observation={observation}
+        submitting={submitting}
+        onObservationChange={setObservation}
+        onCancel={handleCancelObservation}
+        onConfirm={() => void handleConfirmOrder()}
+      />
       <FormProvider form={form}>
         <form onSubmit={form.onSubmit(handleOnSubmit)} onReset={form.onReset}>
           <OrderItemInputs cashSessionVersion={cashSessionVersion} />
@@ -133,7 +104,7 @@ function OrderForm() {
           </Button>
         </form>
       </FormProvider>
-    </Box >
+    </Box>
   )
 }
 

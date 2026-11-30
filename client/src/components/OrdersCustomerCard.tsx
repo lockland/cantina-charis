@@ -4,10 +4,10 @@ import { useState } from "react"
 import { showNotification } from "../ui"
 import DecimalFormatter from "../helpers/Decimal"
 import { ORDERS_CARD_MENU_RAIL_PX, ordersCardMenuActionIconStyles } from "../helpers/ordersCardMenuButtonStyles"
+import type { OrderProductsSlice } from "../helpers/orderProducts"
 import { payOrder } from "../hooks/useAPI"
 import { OrderItemsModal } from "./OrderItemsModal"
-import { OrderPrintMenuItem } from "./OrderPrintButton"
-import type { OrderProductsSlice } from "./OrderProductsList"
+import { OrderPrintMenuItem } from "./orderTicket/OrderPrintMenuItem"
 
 function MenuDotsIcon() {
   return (
