@@ -27,16 +27,13 @@ O `Makefile` na raiz já chama `yarn build` dentro de `client`.
 
 ## Serviço (systemd)
 
-O arquivo `cantina-charis.service` vale para qualquer usuário. `%h` é a pasta home de quem executa `systemctl --user`. Copie o unit e recarregue:
+O `deploy.sh` atualiza o repositório, instala a aplicação em `%h/cantina-charis` e grava o serviço no systemd do usuário. `%h` é a pasta home de quem executa `systemctl --user`.
 
 ```bash
-mkdir -p ~/.config/systemd/user
-cp cantina-charis.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now cantina-charis
+bash deploy.sh
 ```
 
-O processo trabalha em `%h/cantina-charis`, o mesmo destino do `deploy.sh`, e sobe com `-printer`.
+O processo sobe com `-printer`. O unit gerado usa `%h/cantina-charis` como diretório de trabalho e como caminho do executável. As senhas ficam nesse unit.
 
 ## Dashboard
 
