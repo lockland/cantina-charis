@@ -1,5 +1,6 @@
 import { Box, Modal } from "@mantine/core"
-import { OrderProductsListContent, type OrderProductsSlice } from "./OrderProductsList"
+import type { OrderProductsSlice } from "../helpers/orderProducts"
+import { OrderProductsListContent } from "./OrderProductsList"
 
 interface OrderItemsModalProps {
   opened: boolean

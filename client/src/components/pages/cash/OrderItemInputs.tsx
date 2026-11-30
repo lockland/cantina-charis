@@ -3,7 +3,7 @@ import { AppNumberInput, AppSelect } from "../../../ui"
 import OrderItemRow from "../../../models/OrderItemRow"
 import { useEffect, useState } from "react"
 import { useFormContext } from "../../../hooks/formContext"
-import { useSharedContext } from "../../../hooks/useSharedContext"
+import { useCashCart } from "../../../hooks/useCashCart"
 import { buildCustomerNamesList, buildProductsList } from "../../../helpers/SelectLists"
 import { normalizeForSearch } from "../../../helpers/normalizeText"
 import { getCustomerNames, getEnabledProducts } from "../../../hooks/useAPI"
@@ -36,7 +36,7 @@ function OrderItemInputs({ cashSessionVersion }: { cashSessionVersion: number })
   }, [cashSessionVersion])
 
   const form = useFormContext()
-  const { orderAmount, setOrderAmount, setOrderItemList } = useSharedContext()
+  const { orderAmount, setOrderAmount, setOrderItemList } = useCashCart()
 
   const addProductToTable = (productRow: OrderItemRow): void => {
     setOrderItemList((currentState: OrderItemRow[]) => [...currentState, productRow])

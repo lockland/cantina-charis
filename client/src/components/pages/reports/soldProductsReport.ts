@@ -15,7 +15,7 @@ interface OrderItemForReport {
 
 export interface OrderForReport {
   order_amount?: unknown
-  created_at: string
+  created_at?: string
   customer?: { customer_name?: string }
   order_items?: OrderItemForReport[]
 }
@@ -33,7 +33,7 @@ export function buildSoldProductRows(
       const qty = Number(item.quantity ?? 0)
       rows.push({
         event_name: eventName,
-        order_created_at: order.created_at,
+        order_created_at: order.created_at ?? "",
         customer_name: order.customer?.customer_name ?? "",
         product_name: item.product?.product_name ?? "",
         price,

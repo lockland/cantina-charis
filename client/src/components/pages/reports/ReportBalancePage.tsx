@@ -1,9 +1,8 @@
-import { Text } from "@mantine/core"
 import { useEffect, useState } from "react"
-import BackToReportsLink from "./BackToReportsLink"
 import { getBalance } from "../../../hooks/useAPI"
 import DailyBalanceEntry from "../../../models/DailyBalance"
 import ReportBalanceTab from "./ReportBalanceTab"
+import { ReportPageFrame } from "./ReportPageFrame"
 
 export default function ReportBalancePage() {
   const [balance, setBalance] = useState<DailyBalanceEntry[]>([])
@@ -25,11 +24,8 @@ export default function ReportBalancePage() {
   }, [])
 
   return (
-    <>
-      <BackToReportsLink />
-      {loading && <Text c="dimmed">Carregando...</Text>}
-      {error && <Text c="red" mb="md">{error}</Text>}
-      {!loading && !error && <ReportBalanceTab balance={balance} />}
-    </>
+    <ReportPageFrame loading={loading} error={error}>
+      <ReportBalanceTab balance={balance} />
+    </ReportPageFrame>
   )
 }

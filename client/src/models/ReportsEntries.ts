@@ -5,7 +5,7 @@ export default class ReportEntries extends Array {
   private liquidFundsOnPeriod = 0.00
 
   push(item: ReportEntry): number {
-    this.liquidFundsOnPeriod += parseFloat(item.liquid_funds)
+    this.liquidFundsOnPeriod += item.liquid_funds
     return super.push(item)
   }
 

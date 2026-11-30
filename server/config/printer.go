@@ -5,11 +5,13 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/logger"
 	"github.com/lockland/cantina-charis/server/controllers"
+	"github.com/lockland/cantina-charis/server/printing"
+	"github.com/lockland/cantina-charis/server/service"
 )
 
 // ConfigurePrinter liga o servidor local de impressão.
 // As origens são o gestor de pedidos do iFood e a aplicação local, que chamam este processo direto.
-func ConfigurePrinter(app *fiber.App, printer controllers.PrinterService) {
+func ConfigurePrinter(app *fiber.App) {
 	app.Use(logger.New())
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: []string{
@@ -24,5 +26,6 @@ func ConfigurePrinter(app *fiber.App, printer controllers.PrinterService) {
 		AllowMethods: []string{"GET", "POST", "OPTIONS"},
 		AllowHeaders: []string{"Content-Type"},
 	}))
+	printer := service.NewPrinterService(printing.NewCupsPrinter())
 	controllers.RegisterPrinterRoutes(app, printer)
 }

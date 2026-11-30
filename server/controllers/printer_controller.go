@@ -10,31 +10,35 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/lockland/cantina-charis/server/printing"
+	"github.com/lockland/cantina-charis/server/service"
 )
 
-type PrinterService interface {
+// printerAPIVersion is the version the local printer client reads on every response.
+const printerAPIVersion = "0.0.1"
+
+type printerUseCase interface {
 	ListPrinters() ([]string, error)
-	Print(invoice, printerName, manufacturer string, columns, fontSize int) (string, error)
+	Print(request service.PrintRequest) (string, error)
 }
 
 type PrinterController struct {
-	printer PrinterService
+	printer printerUseCase
 }
 
-func NewPrinterController(printer PrinterService) *PrinterController {
+func NewPrinterController(printer printerUseCase) *PrinterController {
 	return &PrinterController{printer: printer}
 }
 
-func RegisterPrinterRoutes(router fiber.Router, printer PrinterService) {
+// RegisterPrinterRoutes exposes the local printer API. Middleware stays in config.ConfigurePrinter.
+func RegisterPrinterRoutes(app fiber.Router, printer printerUseCase) {
 	controller := NewPrinterController(printer)
-	router.Get("/", controller.Index)
-	router.Get("/printers", controller.GetPrinters)
-	router.Post("/print", controller.Print)
+	app.Get("/", controller.Index)
+	app.Get("/printers", controller.GetPrinters)
+	app.Post("/print", controller.Print)
 }
 
 func (c *PrinterController) Index(ctx fiber.Ctx) error {
-	return ctx.JSON(fiber.Map{"message": "ok", "version": printing.Version})
+	return ctx.JSON(fiber.Map{"message": "ok", "version": printerAPIVersion})
 }
 
 func (c *PrinterController) GetPrinters(ctx fiber.Ctx) error {
@@ -44,10 +48,10 @@ func (c *PrinterController) GetPrinters(ctx fiber.Ctx) error {
 		return ctx.Status(http.StatusInternalServerError).JSON(fiber.Map{
 			"message": "Não foi possível obter a lista de impressoras.",
 			"detail":  err.Error(),
-			"version": printing.Version,
+			"version": printerAPIVersion,
 		})
 	}
-	return ctx.JSON(fiber.Map{"printers": printers, "version": printing.Version})
+	return ctx.JSON(fiber.Map{"printers": printers, "version": printerAPIVersion})
 }
 
 type printRequest struct {
@@ -58,6 +62,16 @@ type printRequest struct {
 		NumberOfColumns     requestInt `json:"numberOfColumns"`
 		FontSize            requestInt `json:"fontSize"`
 	} `json:"printerConfig"`
+}
+
+func (request printRequest) toPrintRequest() service.PrintRequest {
+	return service.PrintRequest{
+		Invoice:      request.Invoice,
+		PrinterName:  request.PrinterConfig.Printer,
+		Manufacturer: request.PrinterConfig.PrinterManufacturer,
+		Columns:      int(request.PrinterConfig.NumberOfColumns),
+		FontSize:     int(request.PrinterConfig.FontSize),
+	}
 }
 
 type requestInt int
@@ -97,7 +111,7 @@ func (c *PrinterController) Print(ctx fiber.Ctx) error {
 		return ctx.Status(http.StatusBadRequest).JSON(fiber.Map{
 			"message": "JSON inválido.",
 			"detail":  err.Error(),
-			"version": printing.Version,
+			"version": printerAPIVersion,
 		})
 	}
 	if request.Invoice == "" || request.PrinterConfig.Printer == "" {
@@ -107,20 +121,14 @@ func (c *PrinterController) Print(ctx fiber.Ctx) error {
 		)
 		return ctx.Status(http.StatusBadRequest).JSON(fiber.Map{
 			"message": "invoice e printerConfig.printer são obrigatórios.",
-			"version": printing.Version,
+			"version": printerAPIVersion,
 		})
 	}
 
-	jobID, err := c.printer.Print(
-		request.Invoice,
-		request.PrinterConfig.Printer,
-		request.PrinterConfig.PrinterManufacturer,
-		int(request.PrinterConfig.NumberOfColumns),
-		int(request.PrinterConfig.FontSize),
-	)
+	jobID, err := c.printer.Print(request.toPrintRequest())
 	if err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, printing.ErrInvalidRequest) {
+		if errors.Is(err, service.ErrInvalidPrintRequest) {
 			status = http.StatusBadRequest
 		}
 		slog.Error("printer job failed",
@@ -133,7 +141,7 @@ func (c *PrinterController) Print(ctx fiber.Ctx) error {
 		return ctx.Status(status).JSON(fiber.Map{
 			"message": "Não foi possível imprimir o documento.",
 			"detail":  err.Error(),
-			"version": printing.Version,
+			"version": printerAPIVersion,
 		})
 	}
 
@@ -143,7 +151,7 @@ func (c *PrinterController) Print(ctx fiber.Ctx) error {
 		"manufacturer", request.PrinterConfig.PrinterManufacturer,
 		"job_id", jobID,
 	)
-	response := fiber.Map{"message": "Successfully printed", "version": printing.Version}
+	response := fiber.Map{"message": "Successfully printed", "version": printerAPIVersion}
 	if jobID != "" {
 		response["jobId"] = jobID
 	}

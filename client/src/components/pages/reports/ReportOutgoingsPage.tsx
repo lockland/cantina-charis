@@ -1,10 +1,9 @@
-import { Text } from "@mantine/core"
 import { useCallback, useEffect, useState } from "react"
-import BackToReportsLink from "./BackToReportsLink"
 import { getOutgoingsByDateRange } from "../../../hooks/useAPI"
 import DecimalFormatter from "../../../helpers/Decimal"
-import { OutgoingRow, buildOutgoingsRowsFromReport } from "./outgoingsReport"
+import { OutgoingRow, buildOutgoingsRowsFromReport, type OutgoingReportItem } from "./outgoingsReport"
 import ReportOutgoingsTab from "./ReportOutgoingsTab"
+import { ReportPageFrame } from "./ReportPageFrame"
 
 function formatDateForApi(d: Date): string {
   return d.toISOString().slice(0, 10)
@@ -23,8 +22,9 @@ export default function ReportOutgoingsPage() {
     try {
       const fromStr = formatDateForApi(from)
       const toStr = formatDateForApi(to)
-      const items = await getOutgoingsByDateRange(fromStr, toStr)
-      const { rows, total } = buildOutgoingsRowsFromReport(items)
+      const items: unknown = await getOutgoingsByDateRange(fromStr, toStr)
+      const rowsSource: OutgoingReportItem[] = Array.isArray(items) ? items as OutgoingReportItem[] : []
+      const { rows, total } = buildOutgoingsRowsFromReport(rowsSource)
       setOutgoingsRows(rows)
       setOutgoingsTotal(DecimalFormatter.format(total))
     } catch (err) {
@@ -47,16 +47,13 @@ export default function ReportOutgoingsPage() {
   }, [dateRange, fetchOutgoings])
 
   return (
-    <>
-      <BackToReportsLink />
-      {loading && <Text c="dimmed">Carregando...</Text>}
-      {error && <Text c="red" mb="md">{error}</Text>}
+    <ReportPageFrame loading={loading} error={error} keepContent>
       <ReportOutgoingsTab
         dateRange={dateRange}
         onDateRangeChange={setDateRange}
         outgoingsRows={outgoingsRows}
         outgoingsTotal={outgoingsTotal}
       />
-    </>
+    </ReportPageFrame>
   )
 }

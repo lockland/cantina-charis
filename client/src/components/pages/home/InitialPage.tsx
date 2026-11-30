@@ -4,10 +4,10 @@ import { AppTextInput, CurrencyNumberInput, useForm } from '../../../ui';
 import { RealIcon } from '../cash/RealIcon';
 import Event from '../../../models/Event';
 import { createEvent } from '../../../hooks/useAPI';
-import { useSharedContext } from '../../../hooks/useSharedContext';
+import { useSession } from '../../../hooks/useSession';
 
 function InitialPage({ setOpened }: any) {
-  const { setOpenEvent } = useSharedContext()
+  const { setOpenEvent } = useSession()
 
   const form = useForm({
     initialValues: {

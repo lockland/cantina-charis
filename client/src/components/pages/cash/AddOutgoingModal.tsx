@@ -12,11 +12,11 @@ import { createOutgoing, getOutgoings } from "../../../hooks/useAPI";
 import { OutgoingOptionType, OutgoingType } from "../../../models/Outgoing";
 import { useEffect, useState } from "react";
 import { buildOutgoingDescriptionList } from "../../../helpers/SelectLists";
-import { useSharedContext } from "../../../hooks/useSharedContext";
+import { useSession } from "../../../hooks/useSession";
 
 function AddOutgoingModal() {
   const [outgoingDescriptions, setOutgoingDescriptions] = useState<OutgoingOptionType[]>([]);
-  const { openEvent, openEventHydrated } = useSharedContext()
+  const { openEvent, openEventHydrated } = useSession()
 
   useEffect(() => {
     getOutgoings().then((response: OutgoingType[]) => {
