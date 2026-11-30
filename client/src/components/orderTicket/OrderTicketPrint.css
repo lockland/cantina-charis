@@ -15,7 +15,7 @@
     -webkit-print-color-adjust: economy;
   }
 
-  body > :not(.order-ticket-print--active) {
+  body> :not(.order-ticket-print--active) {
     display: none !important;
   }
 
@@ -82,7 +82,9 @@
 
   .order-ticket-print--active .order-ticket-print__observation {
     margin-top: 1mm;
-    font-size: 14pt !important;
+  }
+
+  .order-ticket-print--active .order-ticket-print__observation-line {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
@@ -118,6 +120,5 @@
     display: flex;
     justify-content: space-between;
     gap: 2mm;
-    font-size: 13pt !important;
   }
 }

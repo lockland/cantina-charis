@@ -1,4 +1,5 @@
 import { Stack, Text } from "@mantine/core"
+import { observationLinesForPrint } from "../../helpers/observationPrintLines"
 import type { OrderTicket } from "../../helpers/orderTicket"
 import "./OrderTicketPrint.css"
 
@@ -11,8 +12,18 @@ function TicketDivider() {
   return <div className="order-ticket-print__divider" />
 }
 
+function printedObservations(ticket: OrderTicket) {
+  return ticket.observations
+    .map((observation) => ({
+      orderId: observation.orderId,
+      lines: observationLinesForPrint(observation.text),
+    }))
+    .filter((observation) => observation.lines.length > 0)
+}
+
 export function OrderTicketPrint({ ticket, active }: OrderTicketPrintProps) {
   const className = active ? "order-ticket-print order-ticket-print--active" : "order-ticket-print"
+  const observations = printedObservations(ticket)
 
   return (
     <section className={className} aria-hidden={!active}>
@@ -39,17 +50,21 @@ export function OrderTicketPrint({ ticket, active }: OrderTicketPrintProps) {
 
       <TicketDivider />
 
-      {ticket.observations.length > 0 && (
+      {observations.length > 0 && (
         <>
           <section className="order-ticket-print__observations">
             <Text component="h2" className="order-ticket-print__observation-title">
               Observação
             </Text>
             <TicketDivider />
-            {ticket.observations.map((observation) => (
-              <Text className="order-ticket-print__observation" key={observation.orderId}>
-                {observation.text}
-              </Text>
+            {observations.map((observation) => (
+              <div className="order-ticket-print__observation" key={observation.orderId}>
+                {observation.lines.map((line, index) => (
+                  <Text className="order-ticket-print__observation-line" key={`${observation.orderId}-${index}`}>
+                    {line}
+                  </Text>
+                ))}
+              </div>
             ))}
           </section>
           <TicketDivider />
