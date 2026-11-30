@@ -10,43 +10,27 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/cors"
-	"github.com/gofiber/fiber/v3/middleware/logger"
 	"github.com/lockland/cantina-charis/server/printing"
 )
 
-type printerService interface {
+type PrinterService interface {
 	ListPrinters() ([]string, error)
 	Print(invoice, printerName, manufacturer string, columns, fontSize int) (string, error)
 }
 
 type PrinterController struct {
-	printer printerService
+	printer PrinterService
 }
 
-func NewPrinterController(printer printerService) *PrinterController {
+func NewPrinterController(printer PrinterService) *PrinterController {
 	return &PrinterController{printer: printer}
 }
 
-func ConfigurePrinterRoutes(app *fiber.App, printer printerService) {
-	app.Use(logger.New())
-	app.Use(cors.New(cors.Config{
-		AllowOrigins: []string{
-			"https://gestordepedidos.ifood.com.br",
-			"https://gestordepedidos-homologation.ifood.com.br",
-			"http://localhost:4200",
-			"http://localhost:8080",
-			"http://localhost:5173",
-			"http://127.0.0.1:8080",
-			"http://127.0.0.1:5173",
-		},
-		AllowMethods: []string{"GET", "POST", "OPTIONS"},
-		AllowHeaders: []string{"Content-Type"},
-	}))
+func RegisterPrinterRoutes(router fiber.Router, printer PrinterService) {
 	controller := NewPrinterController(printer)
-	app.Get("/", controller.Index)
-	app.Get("/printers", controller.GetPrinters)
-	app.Post("/print", controller.Print)
+	router.Get("/", controller.Index)
+	router.Get("/printers", controller.GetPrinters)
+	router.Post("/print", controller.Print)
 }
 
 func (c *PrinterController) Index(ctx fiber.Ctx) error {
