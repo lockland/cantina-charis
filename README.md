@@ -38,6 +38,8 @@ O servidor disponibiliza as rotas de impressão CUPS em `http://localhost:4013`,
 - `GET /printers` lista as impressoras instaladas no CUPS.
 - `POST /print` envia o campo `invoice` à impressora indicada em `printerConfig`, aceitando os fabricantes Bematech, Brother, Daruma, Diebold, Elgin, Epson, Gainscha, Sweda e Tanca. A impressora `PDF` usa `lpr`.
 
-O serviço requer CUPS e os comandos `lpstat`, `lp` e `lpr` instalados. A porta pode ser alterada pela variável `PRINTER_PORT`; o front-end aceita uma URL alternativa pela variável de build `VITE_PRINTER_API_URL`. A configuração escolhida fica salva no perfil do app, mas a impressão é enviada diretamente à rota local e não abre a caixa de impressão.
+O serviço requer CUPS e os comandos `lpstat`, `lp` e `lpr` instalados. A porta pode ser alterada pela variável `PRINTER_PORT`.
+
+Na tela de pedidos, a comanda é impressa pelo navegador. Essas rotas locais atendem o cliente de impressão térmica, inclusive o gestor de pedidos do iFood.
 
 As requisições HTTP são registradas com método, rota, status e duração. Falhas de impressão também registram o erro e a impressora selecionada, sem registrar o conteúdo da comanda. `numberOfColumns` e `fontSize` aceitam inteiros JSON ou strings numéricas.

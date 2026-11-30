@@ -8,9 +8,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/lockland/cantina-charis/server/config"
-	"github.com/lockland/cantina-charis/server/controllers"
 	"github.com/lockland/cantina-charis/server/database"
-	"github.com/lockland/cantina-charis/server/printing"
 )
 
 func main() {
@@ -28,7 +26,7 @@ func main() {
 		printerPort = "4013"
 	}
 	printerApp := fiber.New(config.FiberConfig())
-	controllers.ConfigurePrinterRoutes(printerApp, printing.NewService())
+	config.ConfigurePrinter(printerApp)
 	printerListener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", printerPort))
 	if err != nil {
 		log.Fatalf("não foi possível iniciar o servidor de impressão em 127.0.0.1:%s: %v", printerPort, err)

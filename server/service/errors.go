@@ -11,4 +11,6 @@ var (
 	ErrOrderAlreadyFullyPaid = errors.New("order already fully paid")
 	// ErrEventClosed is returned when trying to create a record on a closed event.
 	ErrEventClosed = errors.New("event is closed")
+	// ErrInvalidPrintRequest is returned when the ticket, the printer, or the layout settings cannot be printed.
+	ErrInvalidPrintRequest = errors.New("invalid print request")
 )

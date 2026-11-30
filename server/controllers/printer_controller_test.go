@@ -9,46 +9,33 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/lockland/cantina-charis/server/service"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-type fakePrinterService struct {
+type fakePrinterUseCase struct {
 	printers  []string
 	jobID     string
 	err       error
-	lastPrint *recordedPrint
+	lastPrint *service.PrintRequest
 }
 
-type recordedPrint struct {
-	invoice      string
-	printer      string
-	manufacturer string
-	columns      int
-	fontSize     int
-}
-
-func (s fakePrinterService) ListPrinters() ([]string, error) {
+func (s fakePrinterUseCase) ListPrinters() ([]string, error) {
 	return s.printers, s.err
 }
 
-func (s fakePrinterService) Print(invoice, printer, manufacturer string, columns, fontSize int) (string, error) {
+func (s fakePrinterUseCase) Print(request service.PrintRequest) (string, error) {
 	if s.lastPrint != nil {
-		*s.lastPrint = recordedPrint{
-			invoice:      invoice,
-			printer:      printer,
-			manufacturer: manufacturer,
-			columns:      columns,
-			fontSize:     fontSize,
-		}
+		*s.lastPrint = request
 	}
 	return s.jobID, s.err
 }
 
 func TestPrinterRoutes(t *testing.T) {
 	app := fiber.New()
-	printed := &recordedPrint{}
-	ConfigurePrinterRoutes(app, fakePrinterService{
+	printed := &service.PrintRequest{}
+	RegisterPrinterRoutes(app, fakePrinterUseCase{
 		printers:  []string{"Epson"},
 		jobID:     "Epson-7",
 		lastPrint: printed,
@@ -73,20 +60,35 @@ func TestPrinterRoutes(t *testing.T) {
 	body, err := io.ReadAll(printResponse.Body)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"jobId":"Epson-7","message":"Successfully printed","version":"0.0.1"}`, string(body))
-	assert.Equal(t, recordedPrint{
-		invoice:      "COMANDA — NÃO ENTREGAR",
-		printer:      "MPT2-USB",
-		manufacturer: "Bematech",
-		columns:      32,
-		fontSize:     8,
+	assert.Equal(t, service.PrintRequest{
+		Invoice:      "COMANDA — NÃO ENTREGAR",
+		PrinterName:  "MPT2-USB",
+		Manufacturer: "Bematech",
+		Columns:      32,
+		FontSize:     8,
 	}, *printed)
 }
 
 func TestPrinterRoutesReturnErrors(t *testing.T) {
-	app := fiber.New()
-	ConfigurePrinterRoutes(app, fakePrinterService{err: errors.New("CUPS unavailable")})
+	t.Run("printer failure", func(t *testing.T) {
+		app := fiber.New()
+		RegisterPrinterRoutes(app, fakePrinterUseCase{err: errors.New("CUPS unavailable")})
 
-	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/printers", nil))
-	require.NoError(t, err)
-	assert.Equal(t, http.StatusInternalServerError, response.StatusCode)
+		response, err := app.Test(httptest.NewRequest(http.MethodGet, "/printers", nil))
+		require.NoError(t, err)
+		assert.Equal(t, http.StatusInternalServerError, response.StatusCode)
+	})
+
+	t.Run("invalid print request", func(t *testing.T) {
+		app := fiber.New()
+		RegisterPrinterRoutes(app, fakePrinterUseCase{err: service.ErrInvalidPrintRequest})
+
+		request := httptest.NewRequest(http.MethodPost, "/print", strings.NewReader(
+			`{"invoice":"COMANDA","printerConfig":{"printer":"Epson","printerManufacturer":"Unknown"}}`,
+		))
+		request.Header.Set("Content-Type", "application/json")
+		response, err := app.Test(request)
+		require.NoError(t, err)
+		assert.Equal(t, http.StatusBadRequest, response.StatusCode)
+	})
 }
