@@ -52,6 +52,8 @@ O Streamlit escuta a porta `8501` e abre o banco da aplicação em `%h/cantina-c
 
 ## Impressão local
 
+O servidor de impressão oferece impressão automática para sistemas que não querem depender do navegador, como o gestor de pedidos web do iFood.
+
 Com a flag `-printer`, o servidor disponibiliza as rotas de impressão CUPS em `http://localhost:4013`, em paralelo ao servidor principal da aplicação. Sem essa flag, o processo escuta apenas a porta da aplicação.
 
 - `GET /` verifica o serviço e informa a versão.
