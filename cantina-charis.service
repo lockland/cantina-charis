@@ -12,8 +12,9 @@ After=network.target
 Environment="ADMIN_PASSWORD="
 Environment="VIEWER_PASSWORD="
 Type=simple
-WorkingDirectory=/home/thaise/cantina-charis
-ExecStart=/home/thaise/cantina-charis/cantina-charis -printer
+# %h é a pasta home de quem executa o systemctl --user.
+WorkingDirectory=%h/cantina-charis
+ExecStart=%h/cantina-charis/cantina-charis -printer
 Restart=always
 RestartSec=5
 

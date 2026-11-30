@@ -25,6 +25,29 @@ yarn build      # build de produção (também usado pelo Makefile)
 
 O `Makefile` na raiz já chama `yarn build` dentro de `client`.
 
+## Serviço (systemd)
+
+O arquivo `cantina-charis.service` vale para qualquer usuário. `%h` é a pasta home de quem executa `systemctl --user`. Copie o unit e recarregue:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp cantina-charis.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now cantina-charis
+```
+
+O processo trabalha em `%h/cantina-charis`, o mesmo destino do `deploy.sh`, e sobe com `-printer`.
+
+## Dashboard
+
+Na pasta `reports`, o script de instalação cria o ambiente virtual, grava o serviço no systemd do usuário atual e o inicia. Dentro da home, os caminhos do unit usam `%h`.
+
+```bash
+bash reports/install.sh
+```
+
+O Streamlit escuta a porta `8501` e abre o banco da aplicação em `%h/cantina-charis/cantina.db`.
+
 ## API de pedidos e débitos
 
 - O débito por cliente é **calculado** a partir dos pedidos: soma de `order_amount - paid_value` onde ainda há saldo.
