@@ -1,5 +1,6 @@
 import { Accordion, Box, Button, Divider, Flex, Group, Text } from "@mantine/core"
 import { getDebits, payDebits } from "../../../hooks/useAPI"
+import { showNotification } from "../../../ui"
 import { useEffect, useState } from "react"
 import Debit, { DebitType } from "../../../models/Debit"
 import { DebitOrderType } from "../../../models/DebitOrder"
@@ -19,13 +20,29 @@ function Debits() {
     if (!resp) return
 
     const paidValue = parseFloat(resp.replace(",", "."))
-    const customerDebit = debits.filter((debit) => debit.customer.id == id)
-    const debitData = await payDebits(id, paidValue) as DebitType
+    if (!Number.isFinite(paidValue)) {
+      showNotification({
+        title: "Valor inválido",
+        message: "Digite um valor numérico para abater do débito.",
+        color: "red",
+      })
+      return
+    }
 
-    if (paidValue < customerDebit[0].total) {
-      setDebits(debits.map((debit) => (debit.customer.id != id) ? debit : Debit.buildFromData(debitData)))
-    } else {
-      setDebits(debits.filter((debit) => debit.customer.id != id))
+    const customerDebit = debits.filter((debit) => debit.customer.id == id)
+    try {
+      const debitData = await payDebits(id, paidValue) as DebitType
+      if (paidValue < customerDebit[0].total) {
+        setDebits(debits.map((debit) => (debit.customer.id != id) ? debit : Debit.buildFromData(debitData)))
+      } else {
+        setDebits(debits.filter((debit) => debit.customer.id != id))
+      }
+    } catch (error) {
+      showNotification({
+        title: "Falha ao quitar débito",
+        message: error instanceof Error ? error.message : "Não foi possível quitar o débito.",
+        color: "red",
+      })
     }
   }
 

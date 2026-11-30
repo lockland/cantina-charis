@@ -8,7 +8,6 @@ import { groupOrdersByCustomer, orderViewFromApi, type OrderView } from "../help
 import OrdersCard from "./OrdersCard"
 import OrdersCustomerCard from "./OrdersCustomerCard"
 import CustomSimpleGrid from "./CustomSimpleGrid"
-import { ConfirmTypedDeleteModal } from "./orders/ConfirmTypedDeleteModal"
 
 function ordersFromPayload(payload: unknown): OrderView[] {
   if (!Array.isArray(payload)) {
@@ -20,10 +19,8 @@ function ordersFromPayload(payload: unknown): OrderView[] {
 function OrdersCardList() {
   const [orders, setOrders] = useState<OrderView[]>([])
   const [mergedCustomerIds, setMergedCustomerIds] = useState<number[]>([])
-  const [busyOrderId, setBusyOrderId] = useState<number | null>(null)
+  const [busyOrderIds, setBusyOrderIds] = useState<ReadonlySet<number>>(() => new Set())
   const [batchPaying, setBatchPaying] = useState(false)
-  const [orderPendingDelete, setOrderPendingDelete] = useState<OrderView | null>(null)
-  const [deleting, setDeleting] = useState(false)
   const batchPayInProgressRef = useRef(false)
   const { openEvent, openEventHydrated } = useSession()
   const eventId = openEvent.event_id
@@ -54,13 +51,28 @@ function OrdersCardList() {
     )
   }, [])
 
-  const runOrderAction = useCallback(async (orderId: number, action: () => Promise<unknown>) => {
-    setBusyOrderId(orderId)
+  const runOrderAction = useCallback(async (
+    orderId: number,
+    action: () => Promise<unknown>,
+    failureTitle: string,
+  ) => {
+    setBusyOrderIds((current) => new Set(current).add(orderId))
     try {
       await action()
       fetchOrders()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Não foi possível concluir a operação."
+      showNotification({
+        title: failureTitle,
+        message,
+        color: "red",
+      })
     } finally {
-      setBusyOrderId(null)
+      setBusyOrderIds((current) => {
+        const next = new Set(current)
+        next.delete(orderId)
+        return next
+      })
     }
   }, [fetchOrders])
 
@@ -83,17 +95,11 @@ function OrdersCardList() {
     }
   }, [fetchOrders])
 
-  const confirmDelete = useCallback(async () => {
-    if (!orderPendingDelete) return
-    setDeleting(true)
-    try {
-      await deleteOrder(orderPendingDelete.orderId)
-      setOrderPendingDelete(null)
-      fetchOrders()
-    } finally {
-      setDeleting(false)
-    }
-  }, [fetchOrders, orderPendingDelete])
+  const cancelOrder = useCallback((orderId: number) => {
+    const value = window.prompt("Digite DELETE para cancelar o pedido.")
+    if (value?.trim() !== "DELETE") return
+    void runOrderAction(orderId, () => deleteOrder(orderId), "Falha ao cancelar pedido")
+  }, [runOrderAction])
 
   useEffect(() => {
     fetchOrders()
@@ -128,30 +134,18 @@ function OrdersCardList() {
       <OrdersCard
         key={order.orderId || `ord-${group.customerId}-${index}`}
         order={order}
-        busy={busyOrderId === order.orderId}
+        busy={busyOrderIds.has(order.orderId)}
         canMerge={group.orderIds.length > 1}
-        onPay={() => void runOrderAction(order.orderId, () => payOrder(order.orderId))}
-        onDelivered={() => void runOrderAction(order.orderId, () => deliveryOrder(order.orderId))}
-        onDelete={() => setOrderPendingDelete(order)}
+        onPay={() => void runOrderAction(order.orderId, () => payOrder(order.orderId), "Falha ao pagar comanda")}
+        onDelivered={() => void runOrderAction(order.orderId, () => deliveryOrder(order.orderId), "Falha ao marcar pedido")}
+        onDelete={() => cancelOrder(order.orderId)}
         onMergeCustomer={() => toggleCustomerMerge(group.customerId)}
       />
     ))
   })
 
   return (
-    <>
-      <CustomSimpleGrid m={10} cols={4}>{cards}</CustomSimpleGrid>
-      <ConfirmTypedDeleteModal
-        opened={orderPendingDelete !== null}
-        title="Excluir pedido"
-        description="O pedido será cancelado. Esta ação não pode ser desfeita."
-        submitting={deleting}
-        onCancel={() => {
-          if (!deleting) setOrderPendingDelete(null)
-        }}
-        onConfirm={() => void confirmDelete()}
-      />
-    </>
+    <CustomSimpleGrid m={10} cols={4}>{cards}</CustomSimpleGrid>
   )
 }
 

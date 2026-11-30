@@ -17,7 +17,7 @@ function Home() {
   }
 
   if (homePage === "cashpage") return <CashPage />
-  if (homePage === "initial") return <InitialPage setOpened={setHomePage} />
+  return <InitialPage setOpened={setHomePage} />
 }
 
 export default Home
