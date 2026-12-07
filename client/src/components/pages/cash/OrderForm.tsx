@@ -30,7 +30,7 @@ function OrderForm() {
       event_id: openEvent.event_id,
       customer_name: "",
       observation: "",
-      customer_paid_value: "0",
+      customer_paid_value: "",
       order_amount: "0",
       products: []
     },
@@ -92,7 +92,7 @@ function OrderForm() {
         event_id: pendingOrder.event_id,
         customer_name: "",
         observation: "",
-        customer_paid_value: "0",
+        customer_paid_value: "",
         order_amount: "0",
         products: [],
       })

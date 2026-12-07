@@ -6,7 +6,7 @@ import { RealIcon } from "./pages/cash/RealIcon"
 
 interface SummaryCardProps {
   title: string,
-  amount?: number,
+  amount?: number | "",
   readonly?: boolean
   placeholder?: string
   description?: string

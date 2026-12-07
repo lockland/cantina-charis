@@ -8,10 +8,15 @@ import { moneyAmount } from "../helpers/money"
 function SummaryCardList({ setButtonDisabled }: { setButtonDisabled: (disabled: boolean) => void }) {
   const { orderAmount } = useCashCart()
   const form = useFormContext()
-  const paidValue = moneyAmount(form.values.customer_paid_value)
-  const changeOfMoney = paidValue - orderAmount
+  const paidIsEmpty = form.values.customer_paid_value === ""
+  const paidValueForInput = paidIsEmpty ? undefined : moneyAmount(form.values.customer_paid_value)
+  const changeOfMoney = paidIsEmpty ? 0 : moneyAmount(form.values.customer_paid_value) - orderAmount
 
-  const handlePaidChange = (value: number): void => {
+  const handlePaidChange = (value: number | ""): void => {
+    if (value === "") {
+      form.setFieldValue("customer_paid_value", "")
+      return
+    }
     form.setFieldValue("customer_paid_value", value)
   }
 
@@ -32,7 +37,7 @@ function SummaryCardList({ setButtonDisabled }: { setButtonDisabled: (disabled: 
         description="0 se ainda não pagou"
         title="Valor pago"
         placeholder="0"
-        amount={paidValue}
+        amount={paidValueForInput}
         onChange={handlePaidChange}
       />
       <SummaryCard
