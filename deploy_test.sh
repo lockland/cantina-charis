@@ -3,8 +3,9 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")" && pwd)"
+# Carrega as funções sem executar install_app, que instala e reinicia o serviço.
 # shellcheck source=deploy.sh
-source "$root/deploy.sh"
+source <(grep -v '^install_app$' "$root/deploy.sh")
 
 failures=0
 

@@ -11,25 +11,20 @@ ensure_service_env() {
   fi
 
   mkdir -p "$(dirname "$env_path")"
-  local temporary
-  temporary="$(mktemp "${env_path}.tmp.XXXXXX")"
-  cat > "$temporary" <<'EOF'
+  cat > "$env_path" <<'EOF'
 ADMIN_PASSWORD=
 VIEWER_PASSWORD=
 SESSION_SECRET=dev-secret-change-in-production
 API_PORT=8080
 PRINTER_PORT=4013
 EOF
-  chmod 600 "$temporary"
-  mv "$temporary" "$env_path"
+  chmod 600 "$env_path"
 }
 
 write_service_unit() {
   local unit_path="$1"
   mkdir -p "$(dirname "$unit_path")"
-  local temporary
-  temporary="$(mktemp "${unit_path}.tmp.XXXXXX")"
-  cat > "$temporary" <<'EOF'
+  cat > "$unit_path" <<'EOF'
 [Unit]
 Description=Software de gestão de vendas
 After=network.target
@@ -45,7 +40,6 @@ RestartSec=5
 [Install]
 WantedBy=default.target
 EOF
-  mv "$temporary" "$unit_path"
 }
 
 install_app() {
@@ -67,6 +61,4 @@ install_app() {
   systemctl --user --no-pager --full status cantina-charis
 }
 
-if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-  install_app
-fi
+install_app
