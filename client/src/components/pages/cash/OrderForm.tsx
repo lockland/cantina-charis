@@ -60,11 +60,9 @@ function OrderForm() {
 
   const handleOnSubmit = (values: OrderFormValues) => {
     const paid = moneyAmount(values.customer_paid_value)
-    const total = moneyAmount(orderAmount)
-    const change = checkoutChangeAmount(paid, total)
     setObservation("")
     setTakeAway(false)
-    setLeaveChangeAsCredit(change > 0)
+    setLeaveChangeAsCredit(false)
     setPendingOrder({
       ...values,
       order_amount: orderAmount,
