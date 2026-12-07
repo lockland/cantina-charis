@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -31,16 +32,28 @@ func init() {
 	if sessionSecret == "" {
 		sessionSecret = "dev-secret-change-in-production"
 	}
+	slog.Info("senhas de acesso carregadas",
+		"admin_definida", adminPassword != "",
+		"viewer_definida", viewerPassword != "",
+	)
 }
 
-func validateBasicAuth(username, password string) bool {
+// basicAuthRejection explains a refused login. The password stays out of the
+// result because the journal is the place this text is written.
+func basicAuthRejection(username, password string) string {
 	switch username {
 	case "admin":
-		return password == adminPassword
+		if password == adminPassword {
+			return ""
+		}
+		return "senha incorreta"
 	case "viewer":
-		return password == viewerPassword
+		if password == viewerPassword {
+			return ""
+		}
+		return "senha incorreta"
 	default:
-		return false
+		return "usuário desconhecido"
 	}
 }
 
@@ -113,20 +126,7 @@ func Auth() fiber.Handler {
 		}
 
 		if role == "" {
-			auth := c.Get("Authorization")
-			if user, pass, ok := parseBasicAuth(auth); ok && validateBasicAuth(user, pass) {
-				role, username = user, user
-				cookie := makeSessionCookie(role, username)
-				c.Cookie(&fiber.Cookie{
-					Name:     sessionCookieName,
-					Value:    cookie,
-					Path:     "/",
-					MaxAge:   int(sessionDuration.Seconds()),
-					HTTPOnly: true,
-					SameSite: "Strict",
-					Secure:   c.Protocol() == "https",
-				})
-			}
+			role, username = acceptBasicAuth(c)
 		}
 
 		if role == "" {
@@ -138,4 +138,43 @@ func Auth() fiber.Handler {
 		c.Locals("username", username)
 		return c.Next()
 	}
+}
+
+func acceptBasicAuth(c fiber.Ctx) (role, username string) {
+	header := c.Get("Authorization")
+	if header == "" {
+		return "", ""
+	}
+
+	user, password, ok := parseBasicAuth(header)
+	if !ok {
+		slog.Warn("credencial de login inválida",
+			"method", c.Method(),
+			"path", c.Path(),
+			"remote_addr", c.IP(),
+		)
+		return "", ""
+	}
+
+	if reason := basicAuthRejection(user, password); reason != "" {
+		slog.Warn(reason,
+			"username", user,
+			"method", c.Method(),
+			"path", c.Path(),
+			"remote_addr", c.IP(),
+		)
+		return "", ""
+	}
+
+	role, username = user, user
+	c.Cookie(&fiber.Cookie{
+		Name:     sessionCookieName,
+		Value:    makeSessionCookie(role, username),
+		Path:     "/",
+		MaxAge:   int(sessionDuration.Seconds()),
+		HTTPOnly: true,
+		SameSite: "Strict",
+		Secure:   c.Protocol() == "https",
+	})
+	return role, username
 }

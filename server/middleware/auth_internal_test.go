@@ -1,9 +1,13 @@
 package middleware
 
 import (
+	"bytes"
 	"encoding/base64"
+	"log/slog"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -32,6 +36,66 @@ func TestParseBasicAuth(t *testing.T) {
 		_, _, ok := parseBasicAuth("Basic " + raw)
 		assert.False(t, ok)
 	})
+}
+
+func TestBasicAuthRejection(t *testing.T) {
+	t.Run("given admin and wrong password when check then senha incorreta", func(t *testing.T) {
+		assert.Equal(t, "senha incorreta", basicAuthRejection("admin", adminPassword+"errada"))
+	})
+
+	t.Run("given viewer and wrong password when check then senha incorreta", func(t *testing.T) {
+		assert.Equal(t, "senha incorreta", basicAuthRejection("viewer", viewerPassword+"errada"))
+	})
+
+	t.Run("given configured password when check then accepted", func(t *testing.T) {
+		assert.Empty(t, basicAuthRejection("admin", adminPassword))
+		assert.Empty(t, basicAuthRejection("viewer", viewerPassword))
+	})
+
+	t.Run("given unknown user when check then usuário desconhecido", func(t *testing.T) {
+		assert.Equal(t, "usuário desconhecido", basicAuthRejection("outro", "qualquer"))
+	})
+}
+
+func TestAuthLogsWrongPassword(t *testing.T) {
+	t.Run("given admin and wrong password when request then log omits the password", func(t *testing.T) {
+		logs := captureLogs(t)
+		app := fiber.New()
+		app.Use(Auth())
+		app.Get("/api/auth/me", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+
+		wrongPassword := adminPassword + "errada"
+		req := httptest.NewRequest(fiber.MethodGet, "/api/auth/me", nil)
+		req.SetBasicAuth("admin", wrongPassword)
+		resp, err := app.Test(req)
+		require.NoError(t, err)
+		assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+		assert.Contains(t, logs.String(), "senha incorreta")
+		assert.Contains(t, logs.String(), "username=admin")
+		assert.NotContains(t, logs.String(), wrongPassword)
+	})
+
+	t.Run("given no authorization header when request then password log stays absent", func(t *testing.T) {
+		logs := captureLogs(t)
+		app := fiber.New()
+		app.Use(Auth())
+		app.Get("/api/auth/me", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+
+		req := httptest.NewRequest(fiber.MethodGet, "/api/auth/me", nil)
+		resp, err := app.Test(req)
+		require.NoError(t, err)
+		assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+		assert.NotContains(t, logs.String(), "senha incorreta")
+	})
+}
+
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return &logs
 }
 
 func TestSessionCookie(t *testing.T) {
