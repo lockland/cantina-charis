@@ -8,7 +8,6 @@ export interface ReportEntryData {
   incoming: unknown
   outgoing: unknown
   debits: unknown
-  credits_received: unknown
   balance: unknown
   liquid_funds: unknown
   created_at?: string | Date
@@ -22,7 +21,6 @@ export default class ReportEntry {
     public incoming: number,
     public outgoing: number,
     public debits: number,
-    public credits_received: number,
     public balance: number,
     public liquid_funds: number,
     public created_at?: Date,
@@ -36,7 +34,6 @@ export default class ReportEntry {
       moneyAmount(data.incoming),
       moneyAmount(data.outgoing),
       moneyAmount(data.debits),
-      moneyAmount(data.credits_received),
       moneyAmount(data.balance),
       moneyAmount(data.liquid_funds),
       new Date(data.created_at || ""),
@@ -57,10 +54,6 @@ export default class ReportEntry {
 
   getFormattedDebits(): string {
     return DecimalFormatter.format(this.debits)
-  }
-
-  getFormattedCreditsReceived(): string {
-    return DecimalFormatter.format(this.credits_received)
   }
 
   getFormattedBalance(): string {

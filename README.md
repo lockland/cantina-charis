@@ -87,8 +87,6 @@ A tela lista quem ainda deve e também quem tem crédito disponível sem pedido 
 
 Saldo novo só entra pelo caixa, com **Troco vira crédito** na confirmação do pedido, somando em `credit_balance` do cliente.
 
-O sumário de eventos mantém a coluna **Créditos recebidos** (por enquanto zerada no relatório). O total bruto e o total líquido continuam sendo a venda menos a despesa.
-
 ### Relatórios
 
 A página inicial oferece cinco consultas:

@@ -5,7 +5,6 @@ import (
 
 	"github.com/lockland/cantina-charis/server/internal/testutil"
 	"github.com/lockland/cantina-charis/server/models"
-	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -27,7 +26,6 @@ func TestReportRepository_ListEventSummaries(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, "Gala", got[0].Name)
-		assert.True(t, got[0].CreditsReceived.Equal(decimal.Zero))
 	})
 
 }

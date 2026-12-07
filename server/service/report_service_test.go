@@ -37,7 +37,6 @@ func TestReportService_ListEventSummariesWithBalances(t *testing.T) {
 		rows, err := NewReportService(repository.NewReportRepository(db)).ListEventSummariesWithBalances()
 		require.NoError(t, err)
 		require.Len(t, rows, 1)
-		assert.True(t, rows[0].CreditsReceived.Equal(decimal.Zero))
 		assert.True(t, rows[0].Incoming.Equal(decimal.RequireFromString("20")))
 		assert.True(t, rows[0].LiquidFunds.Equal(decimal.RequireFromString("15")))
 		assert.True(t, rows[0].Balance.Equal(decimal.RequireFromString("115")))

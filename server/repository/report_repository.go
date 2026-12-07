@@ -16,9 +16,8 @@ type EventSummaryRow struct {
 	OpenAmount      decimal.Decimal `json:"open_amount"`
 	Incoming        decimal.Decimal `json:"incoming"`
 	Outgoing        decimal.Decimal `json:"outgoing"`
-	Debits          decimal.Decimal `json:"debits"`
-	CreditsReceived decimal.Decimal `json:"credits_received"`
-	Balance         decimal.Decimal `json:"balance"`
+	Debits      decimal.Decimal `json:"debits"`
+	Balance     decimal.Decimal `json:"balance"`
 	LiquidFunds     decimal.Decimal `json:"liquid_funds"`
 }
 
@@ -57,7 +56,6 @@ select
 	incoming,
 	outgoing,
 	debits,
-	0 as credits_received,
 	0 as balance,
 	0 as liquid_funds
 from
