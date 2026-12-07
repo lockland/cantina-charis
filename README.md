@@ -14,13 +14,23 @@ bash deploy.sh
 
 O script atualiza o repositório, gera a aplicação e a copia para `cantina-charis` dentro da home de quem executa o comando. Em seguida grava o serviço `cantina-charis` no systemd desse usuário, habilita, reinicia e mostra o status.
 
-O serviço vale para qualquer conta. Onde o unit escreve `%h`, o systemd coloca a home de quem executa `systemctl --user`. A aplicação trabalha em `%h/cantina-charis`, guarda os dados em `%h/cantina-charis/cantina.db` e abre em `http://localhost:8080`. Para usar outra porta, coloque `API_PORT` no unit.
+O serviço vale para qualquer conta. Onde o unit escreve `%h`, o systemd coloca a home de quem executa `systemctl --user`. A aplicação trabalha em `%h/cantina-charis`, guarda os dados em `%h/cantina-charis/cantina.db` e abre em `http://localhost:8080`. Para usar outra porta, coloque `API_PORT` em `%h/cantina-charis/cantina.env`.
 
-O serviço instalado já inclui a impressão automática. A máquina precisa do CUPS e dos comandos `lpstat`, `lp` e `lpr`. O servidor de impressão escuta `http://127.0.0.1:4013` e atende só a própria máquina. `PRINTER_PORT` troca essa porta.
+O serviço instalado já inclui a impressão automática. A máquina precisa do CUPS e dos comandos `lpstat`, `lp` e `lpr`. O servidor de impressão escuta `http://127.0.0.1:4013` e atende só a própria máquina. `PRINTER_PORT` em `cantina.env` troca essa porta.
 
-As senhas ficam no unit, em `~/.config/systemd/user/cantina-charis.service`, nas variáveis `ADMIN_PASSWORD` e `VIEWER_PASSWORD`. A instalação grava as duas vazias, e uma senha vazia aceita o login com senha vazia. `SESSION_SECRET` assina a sessão. Sem essa variável, vale um segredo de desenvolvimento. Na máquina de uso, defina um segredo próprio.
+As variáveis do processo ficam em `%h/cantina-charis/cantina.env`. O unit só aponta para esse arquivo, com `EnvironmentFile=%h/cantina-charis/cantina.env`. Quando o arquivo não existe, o `deploy.sh` cria estes valores, que são os mesmos que o programa usa com o ambiente vazio:
 
-Cada execução do `deploy.sh` reescreve o unit inteiro. Anote as senhas, o `SESSION_SECRET` e a `API_PORT` antes de atualizar. Um arquivo extra em `cantina-charis.service.d/` permanece.
+```
+ADMIN_PASSWORD=
+VIEWER_PASSWORD=
+SESSION_SECRET=dev-secret-change-in-production
+API_PORT=8080
+PRINTER_PORT=4013
+```
+
+Senha vazia aceita o login com senha vazia. Na máquina de uso, troque `ADMIN_PASSWORD`, `VIEWER_PASSWORD` e `SESSION_SECRET` nesse arquivo. Se o `cantina.env` já existe, o deploy não mexe nele. Um arquivo extra em `cantina-charis.service.d/` permanece.
+
+Quando a senha enviada não confere com a do ambiente do serviço, o processo registra `senha incorreta` no journal, com o usuário e sem o valor da senha. No arranque, o journal também diz se `admin_definida` e `viewer_definida` estão presentes. As duas falsas indicam senha vazia no ambiente do serviço.
 
 Se o processo cair, o systemd tenta de novo depois de cinco segundos. Para acompanhar:
 

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -31,10 +32,14 @@ func init() {
 	if sessionSecret == "" {
 		sessionSecret = "dev-secret-change-in-production"
 	}
+	slog.Info("senhas de acesso carregadas",
+		"admin_definida", adminPassword != "",
+		"viewer_definida", viewerPassword != "",
+	)
 }
 
 // basicAuthRejection explains a refused login. The password stays out of the
-// message because the Fiber access log is where this text is written.
+// message because logs must not record it.
 func basicAuthRejection(username, password string) string {
 	switch username {
 	case "admin":
@@ -166,7 +171,22 @@ func acceptBasicAuth(c fiber.Ctx) (role, username string) {
 	}
 
 	user, password, ok := parseBasicAuth(header)
-	if !ok || basicAuthRejection(user, password) != "" {
+	if !ok {
+		slog.Warn("credencial de login inválida",
+			"method", c.Method(),
+			"path", c.Path(),
+			"remote_addr", c.IP(),
+		)
+		return "", ""
+	}
+
+	if reason := basicAuthRejection(user, password); reason != "" {
+		slog.Warn(reason,
+			"username", user,
+			"method", c.Method(),
+			"path", c.Path(),
+			"remote_addr", c.IP(),
+		)
 		return "", ""
 	}
 

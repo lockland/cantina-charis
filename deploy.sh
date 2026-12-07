@@ -2,24 +2,35 @@
 # Instala a aplicação em $HOME/cantina-charis e registra o serviço no systemd do usuário.
 set -euo pipefail
 
-cd "$(dirname "$0")"
+# Cria o cantina.env com as variáveis que o processo lê, nos valores que o código usa quando o ambiente está vazio.
+# Arquivo existente fica como está.
+ensure_service_env() {
+  local env_path="$1"
+  if [[ -f "$env_path" ]]; then
+    return 0
+  fi
 
-git pull
-make build
+  mkdir -p "$(dirname "$env_path")"
+  cat > "$env_path" <<'EOF'
+ADMIN_PASSWORD=
+VIEWER_PASSWORD=
+SESSION_SECRET=dev-secret-change-in-production
+API_PORT=8080
+PRINTER_PORT=4013
+EOF
+  chmod 600 "$env_path"
+}
 
-mkdir -p "$HOME/cantina-charis" "$HOME/.config/systemd/user"
-rm -rf "$HOME/cantina-charis/cantina-charis" "$HOME/cantina-charis/views"
-cp -a dist/. "$HOME/cantina-charis/"
-
-# %h é a pasta home de quem executa o systemctl --user.
-cat > "$HOME/.config/systemd/user/cantina-charis.service" <<'EOF'
+write_service_unit() {
+  local unit_path="$1"
+  mkdir -p "$(dirname "$unit_path")"
+  cat > "$unit_path" <<'EOF'
 [Unit]
 Description=Software de gestão de vendas
 After=network.target
 
 [Service]
-Environment="ADMIN_PASSWORD="
-Environment="VIEWER_PASSWORD="
+EnvironmentFile=%h/cantina-charis/cantina.env
 Type=simple
 WorkingDirectory=%h/cantina-charis
 ExecStart=%h/cantina-charis/cantina-charis -printer
@@ -29,8 +40,25 @@ RestartSec=5
 [Install]
 WantedBy=default.target
 EOF
+}
 
-systemctl --user daemon-reload
-systemctl --user enable cantina-charis
-systemctl --user restart cantina-charis
-systemctl --user --no-pager --full status cantina-charis
+install_app() {
+  cd "$(dirname "$0")"
+
+  git pull
+  make build
+
+  mkdir -p "$HOME/cantina-charis" "$HOME/.config/systemd/user"
+  rm -rf "$HOME/cantina-charis/cantina-charis" "$HOME/cantina-charis/views"
+  cp -a dist/. "$HOME/cantina-charis/"
+
+  ensure_service_env "$HOME/cantina-charis/cantina.env"
+  write_service_unit "$HOME/.config/systemd/user/cantina-charis.service"
+
+  systemctl --user daemon-reload
+  systemctl --user enable cantina-charis
+  systemctl --user restart cantina-charis
+  systemctl --user --no-pager --full status cantina-charis
+}
+
+install_app

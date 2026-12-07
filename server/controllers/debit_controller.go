@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"errors"
+	"log/slog"
 	"sort"
 
 	"github.com/gofiber/fiber/v3"
@@ -32,7 +33,9 @@ func (c *DebitController) GetDebits(f fiber.Ctx) error {
 	}
 
 	// Crédito é acrescentado à lista; falha aqui não pode esconder quem ainda deve.
-	_ = c.appendCustomersWithUnusedCredit(&customers)
+	if err := c.appendCustomersWithUnusedCredit(&customers); err != nil {
+		slog.Warn("em aberto: não foi possível listar clientes só com crédito", "error", err)
+	}
 
 	sort.Slice(customers, func(i, j int) bool {
 		return customers[i].Name < customers[j].Name
@@ -41,6 +44,7 @@ func (c *DebitController) GetDebits(f fiber.Ctx) error {
 	response := []fiber.Map{}
 	credits, err := c.creditByCustomer(customers)
 	if err != nil {
+		slog.Warn("em aberto: saldo de crédito indisponível; débitos seguem na lista", "error", err)
 		credits = map[int]decimal.Decimal{}
 	}
 
