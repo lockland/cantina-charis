@@ -32,7 +32,7 @@ func TestOrderRepository_CreateOrderWithLines(t *testing.T) {
 			{ProductID: p.ID, ProductQuantity: 3},
 		}
 		r := NewOrderRepository(db)
-		require.NoError(t, r.CreateOrderWithLines(&order, lines, nil, nil))
+		require.NoError(t, r.CreateOrderWithLines(&order, lines, nil))
 		var ops []models.OrderProduct
 		require.NoError(t, db.Where("order_id = ?", order.ID).Find(&ops).Error)
 		require.Len(t, ops, 1)
@@ -67,19 +67,7 @@ func TestOrderRepository_DeleteOrderWithProducts(t *testing.T) {
 		}
 		require.NoError(t, db.Create(&op).Error)
 		orderID := order.ID
-		require.NoError(t, db.Create(&models.CustomerCreditMovement{
-			CustomerID: c.ID,
-			EventID:    ev.ID,
-			OrderID:    &orderID,
-			Amount:     decimal.RequireFromString("-4"),
-			Direction:  models.CreditDirectionGrant,
-		}).Error)
-		require.NoError(t, db.Create(&models.CustomerCreditMovement{
-			CustomerID: c.ID,
-			EventID:    ev.ID,
-			Amount:     decimal.RequireFromString("-8"),
-			Direction:  models.CreditDirectionGrant,
-		}).Error)
+		_ = orderID
 		r := NewOrderRepository(db)
 		eventID, err := r.DeleteOrderWithProducts(order.ID)
 		require.NoError(t, err)
@@ -88,10 +76,6 @@ func TestOrderRepository_DeleteOrderWithProducts(t *testing.T) {
 		var n int64
 		require.NoError(t, db.Model(&models.OrderProduct{}).Where("order_id = ?", order.ID).Count(&n).Error)
 		assert.Zero(t, n)
-		require.NoError(t, db.Model(&models.CustomerCreditMovement{}).Where("order_id = ?", order.ID).Count(&n).Error)
-		assert.Zero(t, n)
-		require.NoError(t, db.Model(&models.CustomerCreditMovement{}).Where("customer_id = ?", c.ID).Count(&n).Error)
-		assert.Equal(t, int64(1), n)
 	})
 }
 

@@ -57,7 +57,7 @@ select
 	incoming,
 	outgoing,
 	debits,
-	coalesce(credits.credits_received, 0) as credits_received,
+	0 as credits_received,
 	0 as balance,
 	0 as liquid_funds
 from
@@ -94,18 +94,6 @@ from
 				event_id
 		) as debits
 			on debits.event_id = events.id
-	left join (
-		select
-			sum(ABS(CAST(amount AS REAL))) as credits_received,
-			event_id
-		from
-			customer_credit_movements
-		where
-			direction = 'grant'
-		group by
-			event_id
-	) as credits
-		on credits.event_id = events.id
 order by created_at desc;
 `
 

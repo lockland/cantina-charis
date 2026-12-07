@@ -8,7 +8,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// CreditRepository stores credit movements and the orders a use can pay.
+// CreditRepository reads and updates customer credit_balance.
 type CreditRepository struct {
 	db *gorm.DB
 }
@@ -33,28 +33,6 @@ func (r *CreditRepository) FindCustomerByIDTx(tx *gorm.DB, customerID int) (*mod
 	return customer, nil
 }
 
-// FindLatestOpenEventTx returns the newest open event. ErrRecordNotFound means the cash register is closed.
-func (r *CreditRepository) FindLatestOpenEventTx(tx *gorm.DB) (*models.Event, error) {
-	var event models.Event
-	err := tx.Where("Open = ?", true).Order("created_at desc, id desc").First(&event).Error
-	if err != nil {
-		return nil, err
-	}
-	return &event, nil
-}
-
-// CreateMovementTx inserts one grant or use inside tx.
-func (r *CreditRepository) CreateMovementTx(tx *gorm.DB, movement *models.CustomerCreditMovement) error {
-	return tx.Create(movement).Error
-}
-
-// ListMovementsByCustomerTx loads every movement of one customer inside tx.
-func (r *CreditRepository) ListMovementsByCustomerTx(tx *gorm.DB, customerID int) (models.CustomerCreditMovements, error) {
-	var movements models.CustomerCreditMovements
-	err := tx.Where("customer_id = ?", customerID).Find(&movements).Error
-	return movements, err
-}
-
 // FindCustomerWithOpenOrdersTx loads one customer and the unpaid orders, oldest first.
 func (r *CreditRepository) FindCustomerWithOpenOrdersTx(tx *gorm.DB, customerID int) (*models.Customer, error) {
 	customer := &models.Customer{}
@@ -76,39 +54,7 @@ func (r *CreditRepository) UpdateOrderPaidValueTx(tx *gorm.DB, orderID int, paid
 	return tx.Model(&models.Order{ID: orderID}).Update("paid_value", paidValue).Error
 }
 
-const creditBalanceSumSQL = `COALESCE(SUM(CASE direction
-		WHEN 'grant' THEN ABS(CAST(amount AS REAL))
-		WHEN 'use' THEN -ABS(CAST(amount AS REAL))
-		ELSE 0 END), 0)`
-
-const unusedBalancesSQL = `
-SELECT
-	customer_id,
-	` + creditBalanceSumSQL + ` AS balance
-FROM customer_credit_movements
-WHERE customer_id IN ?
-GROUP BY customer_id
-`
-
-const customerIDsWithPositiveBalanceSQL = `
-SELECT customer_id
-FROM (
-	SELECT
-		customer_id,
-		` + creditBalanceSumSQL + ` AS balance
-	FROM customer_credit_movements
-	GROUP BY customer_id
-) AS balances
-WHERE CAST(balance AS REAL) > 0
-`
-
-type customerUnusedBalanceRow struct {
-	CustomerID int             `gorm:"column:customer_id"`
-	Balance    decimal.Decimal `gorm:"column:balance"`
-}
-
-// UnusedBalances returns the positive credit still available for each customer.
-// Customers with no movements appear with zero without loading movement rows.
+// UnusedBalances returns credit_balance for each customer id. Missing ids stay at zero.
 func (r *CreditRepository) UnusedBalances(customerIDs []int) (map[int]decimal.Decimal, error) {
 	balances := make(map[int]decimal.Decimal, len(customerIDs))
 	for _, customerID := range customerIDs {
@@ -117,24 +63,34 @@ func (r *CreditRepository) UnusedBalances(customerIDs []int) (map[int]decimal.De
 	if len(customerIDs) == 0 {
 		return balances, nil
 	}
-	var rows []customerUnusedBalanceRow
-	err := r.db.Raw(unusedBalancesSQL, customerIDs).Scan(&rows).Error
+	var customers []models.Customer
+	err := r.db.Select("id", "credit_balance").Where("id IN ?", customerIDs).Find(&customers).Error
 	if err != nil {
 		return nil, err
 	}
-	for _, row := range rows {
-		balances[row.CustomerID] = row.Balance
+	for _, customer := range customers {
+		balances[customer.ID] = customer.CreditBalance
 	}
 	return balances, nil
 }
 
-// UnusedBalance is the customer's advance that no order has used yet.
+// UnusedBalance reads credit_balance for one customer.
 func (r *CreditRepository) UnusedBalance(customerID int) (decimal.Decimal, error) {
 	balances, err := r.UnusedBalances([]int{customerID})
 	if err != nil {
 		return decimal.Zero, err
 	}
 	return balances[customerID], nil
+}
+
+// UnusedBalanceTx reads credit_balance inside tx.
+func (r *CreditRepository) UnusedBalanceTx(tx *gorm.DB, customerID int) (decimal.Decimal, error) {
+	var customer models.Customer
+	err := tx.Select("credit_balance").First(&customer, customerID).Error
+	if err != nil {
+		return decimal.Zero, err
+	}
+	return customer.CreditBalance, nil
 }
 
 // UnusedBalanceByName returns zero when the name is not a customer yet.
@@ -147,37 +103,16 @@ func (r *CreditRepository) UnusedBalanceByName(name string) (decimal.Decimal, er
 	if err != nil {
 		return decimal.Zero, err
 	}
-	return r.UnusedBalance(customer.ID)
+	return customer.CreditBalance, nil
 }
 
-// ListCustomerIDsWithPositiveUnusedBalance returns customers who still have credit to spend.
+// ListCustomerIDsWithPositiveUnusedBalance returns customers with credit_balance > 0.
 func (r *CreditRepository) ListCustomerIDsWithPositiveUnusedBalance() ([]int, error) {
 	var ids []int
-	err := r.db.Raw(customerIDsWithPositiveBalanceSQL).Scan(&ids).Error
+	err := r.db.Model(&models.Customer{}).
+		Where("CAST(credit_balance AS REAL) > 0").
+		Pluck("id", &ids).Error
 	return ids, err
-}
-
-// ListCustomerIDsWithGrant returns customers who received at least one credit.
-func (r *CreditRepository) ListCustomerIDsWithGrant() ([]int, error) {
-	var ids []int
-	err := r.db.Model(&models.CustomerCreditMovement{}).
-		Where("direction = ?", models.CreditDirectionGrant).
-		Distinct("customer_id").
-		Pluck("customer_id", &ids).Error
-	return ids, err
-}
-
-// ListMovementsForCustomers loads the fields needed to build credit positions.
-func (r *CreditRepository) ListMovementsForCustomers(customerIDs []int) (models.CustomerCreditMovements, error) {
-	if len(customerIDs) == 0 {
-		return models.CustomerCreditMovements{}, nil
-	}
-	var movements models.CustomerCreditMovements
-	err := r.db.
-		Select("customer_id", "direction", "amount", "order_id").
-		Where("customer_id IN ?", customerIDs).
-		Find(&movements).Error
-	return movements, err
 }
 
 // ListCustomersByIDs loads the named customers.
@@ -190,16 +125,30 @@ func (r *CreditRepository) ListCustomersByIDs(customerIDs []int) ([]models.Custo
 	return customers, err
 }
 
-// ListOrdersForCustomers loads orders with their events, oldest first.
-func (r *CreditRepository) ListOrdersForCustomers(customerIDs []int) ([]models.Order, error) {
-	if len(customerIDs) == 0 {
-		return []models.Order{}, nil
+// AddCreditBalanceTx increases credit_balance inside tx.
+func (r *CreditRepository) AddCreditBalanceTx(tx *gorm.DB, customerID int, amount decimal.Decimal) error {
+	if !amount.GreaterThan(decimal.Zero) {
+		return nil
 	}
-	var orders []models.Order
-	err := r.db.
-		Where("customer_id IN ?", customerIDs).
-		Preload("Event").
-		Order("created_at asc, id asc").
-		Find(&orders).Error
-	return orders, err
+	return tx.Model(&models.Customer{ID: customerID}).
+		Update("credit_balance", gorm.Expr("CAST(credit_balance AS REAL) + ?", amount)).Error
+}
+
+var ErrInsufficientCreditBalance = errors.New("insufficient credit balance")
+
+// DeductCreditBalanceTx decreases credit_balance when there is enough left.
+func (r *CreditRepository) DeductCreditBalanceTx(tx *gorm.DB, customerID int, amount decimal.Decimal) error {
+	if !amount.GreaterThan(decimal.Zero) {
+		return nil
+	}
+	result := tx.Model(&models.Customer{}).
+		Where("id = ? AND CAST(credit_balance AS REAL) >= CAST(? AS REAL)", customerID, amount).
+		Update("credit_balance", gorm.Expr("CAST(credit_balance AS REAL) - ?", amount))
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrInsufficientCreditBalance
+	}
+	return nil
 }

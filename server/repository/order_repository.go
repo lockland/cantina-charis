@@ -27,12 +27,9 @@ func (r *OrderRepository) FirstOrCreateCustomerByName(name string, customer *mod
 type OrderCreateHook func(tx *gorm.DB, order *models.Order) error
 
 // CreateOrderWithLines saves the order and merged line items in one transaction, then reloads associations.
-// grantFromChange, when set, records troco left as credit on this order.
-// afterSave may apply credit or other side effects that update the order before the grant is stored.
 func (r *OrderRepository) CreateOrderWithLines(
 	order *models.Order,
 	lines []models.OrderProduct,
-	grantFromChange *models.CustomerCreditMovement,
 	afterSave OrderCreateHook,
 ) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
@@ -51,9 +48,6 @@ func (r *OrderRepository) CreateOrderWithLines(
 				return err
 			}
 		}
-		if err := saveCreditMovementTx(tx, order, grantFromChange); err != nil {
-			return err
-		}
 		return reloadOrderTx(tx, order)
 	})
 }
@@ -63,17 +57,6 @@ func reloadOrderTx(tx *gorm.DB, order *models.Order) error {
 		Preload("OrderProduct.Product").
 		Preload(clause.Associations).
 		Find(order).Error
-}
-
-func saveCreditMovementTx(tx *gorm.DB, order *models.Order, creditMovement *models.CustomerCreditMovement) error {
-	if creditMovement == nil {
-		return nil
-	}
-	orderID := order.ID
-	creditMovement.OrderID = &orderID
-	creditMovement.CustomerID = order.CustomerID
-	creditMovement.EventID = order.EventID
-	return tx.Create(creditMovement).Error
 }
 
 // ListAllOrders loads all orders with preloads used by the API.
@@ -109,6 +92,15 @@ func (r *OrderRepository) DeleteOrderWithProducts(orderID int) (int, error) {
 	return eventID, nil
 }
 
+func (r *OrderRepository) deleteOrderAndLines(orderID int) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("order_id = ?", orderID).Delete(&models.OrderProduct{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&models.Order{ID: orderID}).Error
+	})
+}
+
 func (r *OrderRepository) findOrderEventID(orderID int) (int, error) {
 	order := &models.Order{ID: orderID}
 	err := r.db.Select("event_id").First(order).Error
@@ -116,18 +108,6 @@ func (r *OrderRepository) findOrderEventID(orderID int) (int, error) {
 		return 0, err
 	}
 	return order.EventID, nil
-}
-
-func (r *OrderRepository) deleteOrderAndLines(orderID int) error {
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("order_id = ?", orderID).Delete(&models.OrderProduct{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Where("order_id = ?", orderID).Delete(&models.CustomerCreditMovement{}).Error; err != nil {
-			return err
-		}
-		return tx.Delete(&models.Order{ID: orderID}).Error
-	})
 }
 
 // MarkOrderDelivered sets deliveried and done_at; returns event_id for notifications.

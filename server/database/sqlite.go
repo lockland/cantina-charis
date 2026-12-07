@@ -34,12 +34,6 @@ func Connect(url string) {
 	if err != nil {
 		log.Printf("AutoMigrate: %v", err)
 	}
-	// Own call: a failure on an older table, such as the outgoings unique index,
-	// must not skip creating the credit ledger.
-	err = Conn.AutoMigrate(new(models.CustomerCreditMovement))
-	if err != nil {
-		log.Printf("AutoMigrate customer credit: %v", err)
-	}
 
 	Conn.SetupJoinTable(new(models.Order), "Products", new(models.OrderProduct))
 	Conn.SetupJoinTable(new(models.Product), "Orders", new(models.OrderProduct))

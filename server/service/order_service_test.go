@@ -59,12 +59,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		require.NoError(t, db.Create(&ev).Error)
 		customer := models.Customer{Name: "Vera"}
 		require.NoError(t, db.Create(&customer).Error)
-		require.NoError(t, db.Create(&models.CustomerCreditMovement{
-			CustomerID: customer.ID,
-			EventID:    ev.ID,
-			Amount:     dec("-100"),
-			Direction:  models.CreditDirectionGrant,
-		}).Error)
+		testutil.SetCustomerCredit(t, db, customer.ID, "100")
 		product := models.Product{Name: "P3", Price: dec("1")}
 		require.NoError(t, db.Create(&product).Error)
 		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), NewCreditService(repository.NewCreditRepository(db)))
@@ -77,15 +72,12 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		require.NoError(t, svc.PlaceOrder("Vera", &order, lines))
 		assert.True(t, order.PaidValue.Equal(dec("20")))
 
-		var uses int64
-		require.NoError(t, db.Model(&models.CustomerCreditMovement{}).Where("direction = ?", models.CreditDirectionUse).Count(&uses).Error)
-		assert.Zero(t, uses)
 		balance, err := repository.NewCreditRepository(db).UnusedBalance(customer.ID)
 		require.NoError(t, err)
 		assert.True(t, balance.Equal(dec("100")))
 	})
 
-	t.Run("given takeaway and change left as credit then the note is prefixed and the change is a negative grant", func(t *testing.T) {
+	t.Run("given takeaway and change left as credit then the note is prefixed and customer balance rises", func(t *testing.T) {
 		db := testutil.OpenSQLite(t)
 		ev := models.Event{Name: "E", Open: true}
 		require.NoError(t, db.Create(&ev).Error)
@@ -107,11 +99,6 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		assert.Equal(t, "Levar\nsem cebola", order.Observation)
 		assert.True(t, order.PaidValue.Equal(dec("20")))
 
-		var grant models.CustomerCreditMovement
-		require.NoError(t, db.Where("direction = ?", models.CreditDirectionGrant).First(&grant).Error)
-		assert.True(t, grant.Amount.Equal(dec("-30")))
-		require.NotNil(t, grant.OrderID)
-		assert.Equal(t, order.ID, *grant.OrderID)
 		balance, err := repository.NewCreditRepository(db).UnusedBalance(order.CustomerID)
 		require.NoError(t, err)
 		assert.True(t, balance.Equal(dec("30")))
@@ -159,15 +146,6 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, balance.Equal(dec("0")))
 
-		var grantCount, useCount int64
-		require.NoError(t, db.Model(&models.CustomerCreditMovement{}).
-			Where("direction = ? AND customer_id = ?", models.CreditDirectionGrant, first.CustomerID).
-			Count(&grantCount).Error)
-		require.NoError(t, db.Model(&models.CustomerCreditMovement{}).
-			Where("direction = ? AND customer_id = ?", models.CreditDirectionUse, first.CustomerID).
-			Count(&useCount).Error)
-		assert.Equal(t, int64(1), grantCount)
-		assert.Equal(t, int64(1), useCount)
 	})
 
 	t.Run("given troco as credit without overpay then change credit is refused", func(t *testing.T) {

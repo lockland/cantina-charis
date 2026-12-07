@@ -37,14 +37,6 @@ func (c *CreditController) GetBalance(f fiber.Ctx) error {
 	})
 }
 
-func (c *CreditController) GetCredits(f fiber.Ctx) error {
-	lists, err := c.credits.ListCreditPositions()
-	if err != nil {
-		return f.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
-	}
-	return f.JSON(lists)
-}
-
 func (c *CreditController) UseCredit(f fiber.Ctx) error {
 	customerID := fiber.Params[int](f, "customer_id")
 	if customerID <= 0 {

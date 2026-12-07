@@ -75,9 +75,9 @@ A tela lista os produtos com nome e preço. Dá para incluir um produto, editar 
 
 A tela lista quem ainda deve e também quem tem crédito disponível sem pedido em aberto. **TOTAL** é o que falta; quem só tem saldo mostra **Sem débito em aberto** e a etiqueta **Crédito** ao lado do nome. No menu **⋯** de cada linha com débito, **Quitar débito** ou **Quitar com crédito** abrem um modal para informar o valor (só a segunda aparece quando há saldo e débito). O abatimento segue do pedido mais antigo para o mais novo.
 
-Saldo novo só entra pelo caixa, com **Troco vira crédito** na confirmação do pedido. No lançamento, o crédito existente abate o que falta pagar em dinheiro, na hora. Troco marcado vira crédito (movimento negativo no banco, saldo positivo na tela).
+Saldo novo só entra pelo caixa, com **Troco vira crédito** na confirmação do pedido, somando em `credit_balance` do cliente. No lançamento, o saldo existente abate o que falta pagar em dinheiro, na hora.
 
-O sumário de eventos ganha a coluna **Créditos recebidos**, a soma do troco guardado como crédito naquele evento. O total bruto e o total líquido continuam sendo a venda menos a despesa.
+O sumário de eventos mantém a coluna **Créditos recebidos** (por enquanto zerada no relatório). O total bruto e o total líquido continuam sendo a venda menos a despesa.
 
 ### Relatórios
 
@@ -94,6 +94,8 @@ Essas consultas leem o movimento pela própria aplicação. O painel Streamlit, 
 ## Recursos
 
 O débito de um cliente é a soma do que ainda falta em cada pedido: total do pedido menos o que já foi pago. Ele é calculado na hora, a partir dos pedidos.
+
+O **crédito** fica só em `credit_balance` na tabela de clientes, no mesmo espírito do débito calculado pelos pedidos: o saldo é do cliente; o que o pedido mostra é `paid_value` (dinheiro + crédito já aplicado).
 
 Há quatro formas de pagar:
 
@@ -155,7 +157,6 @@ Todas as rotas abaixo, salvo as de impressão, ficam em `http://localhost:8080` 
 - `GET /api/outgoings` lista as descrições já usadas.
 - `GET /api/debits` lista quem tem saldo, com o total e os pedidos em aberto.
 - `PUT /api/debits/:customer_id/pay` abate um valor. O corpo é `{ "paid_value": 10.00 }`. Um valor negativo é recusado. Um valor positivo para quem não deve também é recusado.
-- `GET /api/credits` lista as três situações de quem já recebeu crédito: `unused`, `consumed_paid` e `consumed_unpaid`.
 - `GET /api/credits/balance?customer_name=` devolve o saldo ainda não usado desse cliente. Nome desconhecido devolve zero.
 - `POST /api/credits/:customer_id/use` usa o saldo nos pedidos em aberto. O corpo é `{ "amount": 10.00 }`. Um valor maior que o saldo é recusado. Sem pedido em aberto, também.
 
