@@ -173,6 +173,7 @@ func setupApiRoutes(app *fiber.App) {
 	creditController := controllers.NewCreditController(creditSvc)
 	api.Get("/credits/balance", creditController.GetBalance)
 	api.Post("/credits/:customer_id/use", creditController.UseCredit)
+	api.Post("/credits/:customer_id/zero", creditController.ZeroCredit)
 
 	// Grupo /reports: rotas fixas antes de :param (balance/:lastDays, consumption/:customer_id)
 	reportRepo := repository.NewReportRepository(db)

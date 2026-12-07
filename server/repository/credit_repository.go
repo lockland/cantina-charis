@@ -143,6 +143,11 @@ func (r *CreditRepository) AddCreditBalanceTx(tx *gorm.DB, customerID int, amoun
 
 var ErrInsufficientCreditBalance = errors.New("insufficient credit balance")
 
+// ZeroCreditBalanceTx sets credit_balance to zero for one customer.
+func (r *CreditRepository) ZeroCreditBalanceTx(tx *gorm.DB, customerID int) error {
+	return tx.Model(&models.Customer{ID: customerID}).Update("credit_balance", decimal.Zero).Error
+}
+
 // DeductCreditBalanceTx decreases credit_balance when there is enough left.
 func (r *CreditRepository) DeductCreditBalanceTx(tx *gorm.DB, customerID int, amount decimal.Decimal) error {
 	if !amount.GreaterThan(decimal.Zero) {

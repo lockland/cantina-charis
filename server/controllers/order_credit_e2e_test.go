@@ -231,6 +231,7 @@ func TestOrderCreditE2E(t *testing.T) {
 
 		var debits []struct {
 			Customer struct {
+				ID   int    `json:"id"`
 				Name string `json:"name"`
 			} `json:"customer"`
 			Total  json.RawMessage `json:"total"`
@@ -243,5 +244,13 @@ func TestOrderCreditE2E(t *testing.T) {
 		assertJSONRawDecimal(t, debits[0].Total, "0")
 		assertJSONRawDecimal(t, debits[0].Credit, "60")
 		assert.Empty(t, debits[0].Orders)
+
+		status, zeroBody := apiTestPost(t, app, fmt.Sprintf("/api/credits/%d/zero", debits[0].Customer.ID), "{}")
+		require.Equal(t, fiber.StatusOK, status, string(zeroBody))
+
+		status, debitsBody = apiTestGet(t, app, "/api/debits")
+		require.Equal(t, fiber.StatusOK, status, string(debitsBody))
+		require.NoError(t, json.Unmarshal(debitsBody, &debits))
+		assert.Empty(t, debits)
 	})
 }

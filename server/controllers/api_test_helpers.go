@@ -65,6 +65,7 @@ func newCreditAPITestApp(db *gorm.DB, opts creditAPITestOptions) *fiber.App {
 	api.Post("/orders", orderCtrl.CreateOrder)
 	api.Get("/credits/balance", creditCtrl.GetBalance)
 	api.Post("/credits/:customer_id/use", creditCtrl.UseCredit)
+	api.Post("/credits/:customer_id/zero", creditCtrl.ZeroCredit)
 	api.Get("/debits", debitCtrl.GetDebits)
 	api.Put("/debits/:customer_id/pay", debitCtrl.PayDebits)
 	api.Get("/customers", customerCtrl.GetCustomers)

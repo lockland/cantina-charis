@@ -132,6 +132,10 @@ export function applyCustomerCredit(customerId: number, amount: number) {
   return fetcherJson('POST', `/api/credits/${customerId}/use`, { amount: moneyAmount(amount) })
 }
 
+export function zeroCustomerCredit(customerId: number) {
+  return fetcherJson('POST', `/api/credits/${customerId}/zero`, {})
+}
+
 export function payOrder(orderId: number) {
   return fetcher(`/api/orders/${orderId}/pay`, {
     method: "PUT",

@@ -161,3 +161,23 @@ func TestCreditService_UseCustomerCredit(t *testing.T) {
 		assert.True(t, balance.Equal(creditDec("30")))
 	})
 }
+
+func TestCreditService_ZeroCustomerCredit(t *testing.T) {
+	t.Run("given positive balance when zeroing then credit_balance becomes zero", func(t *testing.T) {
+		svc, db := newCreditService(t)
+		customer := createCustomer(t, db, "Ana")
+		testutil.SetCustomerCredit(t, db, customer.ID, "42")
+
+		require.NoError(t, svc.ZeroCustomerCredit(customer.ID))
+
+		balance, err := svc.UnusedBalance(customer.ID)
+		require.NoError(t, err)
+		assert.True(t, balance.Equal(decimal.Zero))
+	})
+
+	t.Run("given unknown customer when zeroing then customer not found", func(t *testing.T) {
+		svc, _ := newCreditService(t)
+		err := svc.ZeroCustomerCredit(99999)
+		assert.ErrorIs(t, err, ErrCreditCustomerNotFound)
+	})
+}

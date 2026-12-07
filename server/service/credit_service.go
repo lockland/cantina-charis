@@ -45,6 +45,16 @@ func (s *CreditService) UnusedBalances(customerIDs []int) (map[int]decimal.Decim
 	return s.CreditRepository.UnusedBalances(customerIDs)
 }
 
+// ZeroCustomerCredit removes all unused credit for the customer (adjustment from Em Aberto).
+func (s *CreditService) ZeroCustomerCredit(customerID int) error {
+	return s.Transaction(func(tx *gorm.DB) error {
+		if _, err := s.FindCustomerByIDTx(tx, customerID); err != nil {
+			return mapCreditCustomerErr(err)
+		}
+		return s.ZeroCreditBalanceTx(tx, customerID)
+	})
+}
+
 func mapCreditCustomerErr(err error) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrCreditCustomerNotFound

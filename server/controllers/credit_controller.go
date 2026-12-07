@@ -37,6 +37,19 @@ func (c *CreditController) GetBalance(f fiber.Ctx) error {
 	})
 }
 
+func (c *CreditController) ZeroCredit(f fiber.Ctx) error {
+	customerID := fiber.Params[int](f, "customer_id")
+	if customerID <= 0 {
+		return f.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Cliente inválido"})
+	}
+	if err := c.credits.ZeroCustomerCredit(customerID); err != nil {
+		return respondCreditError(f, err)
+	}
+	return f.JSON(fiber.Map{
+		"customer_id": customerID,
+	})
+}
+
 func (c *CreditController) UseCredit(f fiber.Ctx) error {
 	customerID := fiber.Params[int](f, "customer_id")
 	if customerID <= 0 {

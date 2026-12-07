@@ -1,10 +1,11 @@
 import { Accordion, ActionIcon, Badge, Box, Divider, Flex, Group, Menu, Stack, Text } from "@mantine/core"
 import { MenuDotsIcon } from "../../orders/MenuDotsIcon"
-import { applyCustomerCredit, getDebits, payDebits } from "../../../hooks/useAPI"
+import { applyCustomerCredit, getDebits, payDebits, zeroCustomerCredit } from "../../../hooks/useAPI"
 import { showNotification } from "../../../ui"
 import { useCallback, useEffect, useState, type MouseEvent } from "react"
 import Debit, { DebitType } from "../../../models/Debit"
 import { DebitOrderType } from "../../../models/DebitOrder"
+import { ConfirmActionModal } from "../../ConfirmActionModal"
 import { SettleAmountModal } from "../../SettleAmountModal"
 import DecimalFormatter from "../../../helpers/Decimal"
 
@@ -104,6 +105,10 @@ function Debits() {
                   await applyCustomerCredit(debit.customer.id, amount)
                   await loadDebits()
                 }}
+                onZeroCredit={async () => {
+                  await zeroCustomerCredit(debit.customer.id)
+                  await loadDebits()
+                }}
               />
             </Box>
           </Box>
@@ -161,7 +166,7 @@ function runAfterMenuCloses(action: () => void, event: MouseEvent) {
   window.setTimeout(action, 0)
 }
 
-type SettleMode = "pay" | "credit" | null
+type SettleMode = "pay" | "credit" | "zero" | null
 
 function DebitSettleMenu({
   debit,
@@ -170,6 +175,7 @@ function DebitSettleMenu({
   onIdle,
   onPay,
   onUseCredit,
+  onZeroCredit,
 }: {
   debit: Debit
   busy: boolean
@@ -177,6 +183,7 @@ function DebitSettleMenu({
   onIdle: () => void
   onPay: (amount: number) => Promise<unknown>
   onUseCredit: (amount: number) => Promise<void>
+  onZeroCredit: () => Promise<void>
 }) {
   const [mode, setMode] = useState<SettleMode>(null)
   const [payAmount, setPayAmount] = useState<number | "">(debit.total)
@@ -225,8 +232,9 @@ function DebitSettleMenu({
   const credit = typeof creditAmount === "number" ? creditAmount : Number.NaN
   const canPayDebit = debit.total > 0
   const canUseCredit = debit.total > 0 && debit.credit > 0
+  const canZeroCredit = debit.credit > 0
 
-  if (!canPayDebit && !canUseCredit) {
+  if (!canPayDebit && !canUseCredit && !canZeroCredit) {
     return null
   }
 
@@ -261,6 +269,14 @@ function DebitSettleMenu({
               Quitar com crédito
             </Menu.Item>
           ) : null}
+          {canZeroCredit ? (
+            <Menu.Item
+              color="red"
+              onClick={(event) => runAfterMenuCloses(() => setMode("zero"), event)}
+            >
+              Zerar crédito
+            </Menu.Item>
+          ) : null}
         </Menu.Dropdown>
       </Menu>
 
@@ -288,6 +304,20 @@ function DebitSettleMenu({
         onClose={closeModal}
         onConfirm={() => void run(() => onUseCredit(credit))}
       />
+
+      <ConfirmActionModal
+        opened={mode === "zero"}
+        title="Zerar crédito"
+        customerName={debit.customer.name}
+        loading={busy}
+        onClose={closeModal}
+        onConfirm={() => void run(() => onZeroCredit())}
+      >
+        <Text size="sm" c="var(--main-color)">
+          O saldo de crédito ({DecimalFormatter.format(debit.credit)}) será zerado.
+          Essa ação não quita débitos em aberto.
+        </Text>
+      </ConfirmActionModal>
     </>
   )
 }
