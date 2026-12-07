@@ -19,7 +19,8 @@ func NewCreditService(repo *repository.CreditRepository) *CreditService {
 	return &CreditService{CreditRepository: repo}
 }
 
-// UseCustomerCredit applies amount to the customer's open orders, oldest first.
+// UseCustomerCredit abate crédito manualmente (Em Aberto), nos pedidos em aberto do mais antigo ao mais novo.
+// No caixa, pedido sem pagamento usa ApplyUnusedCreditToOrderTx só no pedido recém-lançado.
 // The applied value is the smaller of amount and what the orders still owe:
 // credit past the debt would have no order to attach to, so that part stays unused.
 // It returns the amount actually written as uses.
@@ -58,7 +59,7 @@ func mapDeductCreditErr(err error) error {
 	return err
 }
 
-// ApplyUnusedCreditToOrderTx raises paid_value using the customer's credit_balance, up to what the order still owes.
+// ApplyUnusedCreditToOrderTx abate credit_balance só neste pedido (nunca nos débitos mais antigos).
 func (s *CreditService) ApplyUnusedCreditToOrderTx(tx *gorm.DB, customerID int, order *models.Order) (decimal.Decimal, error) {
 	residual := order.OrderAmount.Sub(order.PaidValue)
 	if !residual.GreaterThan(decimal.Zero) {
@@ -75,13 +76,15 @@ func (s *CreditService) ApplyUnusedCreditToOrderTx(tx *gorm.DB, customerID int, 
 	if toApply.GreaterThan(residual) {
 		toApply = residual
 	}
-	orders := models.Orders{*order}
-	applied, err := s.persistCreditUseTx(tx, customerID, orders, toApply)
-	if err != nil {
+	newPaid := order.PaidValue.Add(toApply)
+	if err := s.UpdateOrderPaidValueTx(tx, order.ID, newPaid); err != nil {
 		return decimal.Zero, err
 	}
-	*order = orders[0]
-	return applied, nil
+	if err := s.DeductCreditBalanceTx(tx, customerID, toApply); err != nil {
+		return decimal.Zero, mapDeductCreditErr(err)
+	}
+	order.PaidValue = newPaid
+	return toApply, nil
 }
 
 // AddTrocoAsCreditTx stores change on the customer's credit_balance.

@@ -13,6 +13,7 @@ var Conn *gorm.DB
 var err error
 
 func Connect(url string) {
+	// FullSaveAssociations: true — pedidos devem usar saveOrderRowTx; senão Save(order) zera credit_balance após troco.
 	Conn, err = gorm.Open(sqlite.Open(url), &gorm.Config{
 		Logger:               logger.Default.LogMode(logger.Info),
 		FullSaveAssociations: true,
@@ -34,6 +35,7 @@ func Connect(url string) {
 	if err != nil {
 		log.Printf("AutoMigrate: %v", err)
 	}
+	ensureCustomerCreditBalanceColumn(Conn)
 
 	Conn.SetupJoinTable(new(models.Order), "Products", new(models.OrderProduct))
 	Conn.SetupJoinTable(new(models.Product), "Orders", new(models.OrderProduct))

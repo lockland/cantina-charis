@@ -21,9 +21,18 @@ func (r *DebitRepository) Transaction(fn func(tx *gorm.DB) error) error {
 	return r.db.Transaction(fn)
 }
 
+// customerColumnsForDebitListing avoids depending on customers.credit_balance; crédito vem do CreditService na API.
+var customerColumnsForDebitListing = []string{
+	"customers.id",
+	"customers.name",
+	"customers.created_at",
+	"customers.updated_at",
+}
+
 // ListCustomersWithOpenOrders returns customers that have at least one unpaid order, with orders preloaded.
 func (r *DebitRepository) ListCustomersWithOpenOrders(customers *[]models.Customer) error {
 	return r.db.Model(&models.Customer{}).
+		Select(customerColumnsForDebitListing).
 		Joins(`INNER JOIN orders ON orders.customer_id = customers.id AND CAST(orders.paid_value AS REAL) < CAST(orders.order_amount AS REAL)`).
 		Distinct().
 		Preload("Orders", func(db *gorm.DB) *gorm.DB {
@@ -37,7 +46,7 @@ func (r *DebitRepository) ListCustomersWithOpenOrders(customers *[]models.Custom
 // FindCustomerWithOpenOrdersForPayTx loads one customer with unpaid orders preloaded, using tx.
 func (r *DebitRepository) FindCustomerWithOpenOrdersForPayTx(tx *gorm.DB, customerID int) (*models.Customer, error) {
 	customer := &models.Customer{ID: customerID}
-	err := tx.
+	err := tx.Select(customerColumnsForDebitListing).
 		Preload("Orders", func(db *gorm.DB) *gorm.DB {
 			return db.Order("created_at asc").
 				Where("CAST(paid_value AS REAL) < CAST(order_amount AS REAL)")

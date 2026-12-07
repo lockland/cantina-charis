@@ -64,7 +64,10 @@ func (r *CreditRepository) UnusedBalances(customerIDs []int) (map[int]decimal.De
 		return balances, nil
 	}
 	var customers []models.Customer
-	err := r.db.Select("id", "credit_balance").Where("id IN ?", customerIDs).Find(&customers).Error
+	err := r.db.Model(&models.Customer{}).
+		Select("id", "credit_balance").
+		Where("id IN ?", customerIDs).
+		Find(&customers).Error
 	if err != nil {
 		return nil, err
 	}
@@ -130,8 +133,12 @@ func (r *CreditRepository) AddCreditBalanceTx(tx *gorm.DB, customerID int, amoun
 	if !amount.GreaterThan(decimal.Zero) {
 		return nil
 	}
-	return tx.Model(&models.Customer{ID: customerID}).
-		Update("credit_balance", gorm.Expr("CAST(credit_balance AS REAL) + ?", amount)).Error
+	current, err := r.UnusedBalanceTx(tx, customerID)
+	if err != nil {
+		return err
+	}
+	next := current.Add(amount)
+	return tx.Model(&models.Customer{ID: customerID}).Update("credit_balance", next).Error
 }
 
 var ErrInsufficientCreditBalance = errors.New("insufficient credit balance")

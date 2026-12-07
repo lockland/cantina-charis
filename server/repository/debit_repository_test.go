@@ -43,6 +43,27 @@ func TestDebitRepository_ListCustomersWithOpenOrders(t *testing.T) {
 		assert.Equal(t, open.ID, customers[0].ID)
 		assert.Len(t, customers[0].Orders, 1)
 	})
+
+	t.Run("given schema without credit_balance when customer owes then still lists open orders", func(t *testing.T) {
+		db := testutil.OpenSQLite(t)
+		require.True(t, db.Migrator().HasColumn(&models.Customer{}, "CreditBalance"))
+		require.NoError(t, db.Migrator().DropColumn(&models.Customer{}, "CreditBalance"))
+		ev := models.Event{Name: "Ev", Open: true}
+		require.NoError(t, db.Create(&ev).Error)
+		customer := models.Customer{Name: "Maria"}
+		require.NoError(t, db.Omit("CreditBalance").Create(&customer).Error)
+		require.NoError(t, db.Create(&models.Order{
+			CustomerID:  customer.ID,
+			EventID:     ev.ID,
+			OrderAmount: dec("50"),
+			PaidValue:   dec("10"),
+		}).Error)
+		r := NewDebitRepository(db)
+		var customers []models.Customer
+		require.NoError(t, r.ListCustomersWithOpenOrders(&customers))
+		require.Len(t, customers, 1)
+		assert.Equal(t, customer.ID, customers[0].ID)
+	})
 }
 
 func TestDebitRepository_Transaction(t *testing.T) {

@@ -13,9 +13,18 @@ function Debits() {
   const [busyId, setBusyId] = useState<number | null>(null)
 
   const loadDebits = useCallback(async () => {
-    const response = await getDebits()
-    const records = Array.isArray(response) ? response as DebitType[] : []
-    setDebits(records.map((debitData) => Debit.buildFromData(debitData)))
+    try {
+      const response = await getDebits()
+      const records = Array.isArray(response) ? response as DebitType[] : []
+      setDebits(records.map((debitData) => Debit.buildFromData(debitData)))
+    } catch (error) {
+      setDebits([])
+      showNotification({
+        title: "Não foi possível carregar Em Aberto",
+        message: error instanceof Error ? error.message : "Tente recarregar a página.",
+        color: "red",
+      })
+    }
   }, [])
 
   useEffect(() => {
@@ -34,11 +43,23 @@ function Debits() {
   }
 
   if (debits.length === 0) {
-    return <Text size="md">Ninguém com débito em aberto nem crédito disponível.</Text>
+    return <Text size="md">Ninguém com débito em aberto. Clientes só com crédito também aparecem aqui.</Text>
   }
 
   return (
-    <Accordion variant="separated">
+    <Accordion
+      variant="separated"
+      styles={{
+        label: {
+          overflow: "visible",
+          whiteSpace: "normal",
+          width: "100%",
+        },
+        control: {
+          alignItems: "center",
+        },
+      }}
+    >
       {debits.map((debit) => (
         <Accordion.Item key={debit.customer.id} value={debit.customer.id.toString()}>
           <Box sx={{ position: "relative" }}>
@@ -50,8 +71,10 @@ function Debits() {
                 wrap="wrap"
                 style={{ width: "100%", paddingRight: "2.25rem" }}
               >
-                <Group spacing="sm" align="center">
-                  <Text size="md" fw={600}>{debit.customer.name}</Text>
+                <Group spacing="sm" align="center" noWrap sx={{ flex: "1 1 auto", minWidth: 0 }}>
+                  <Text size="md" fw={600} sx={{ flexShrink: 1, minWidth: 0 }}>
+                    {debit.customer.name}
+                  </Text>
                   {debit.credit > 0 ? <CreditBalanceBadge amount={debit.credit} /> : null}
                 </Group>
                 <Text size="md" fw={700} sx={{ marginRight: "3.25rem" }}>
@@ -114,9 +137,10 @@ function CreditBalanceBadge({ amount }: { amount: number }) {
       size="lg"
       variant="filled"
       sx={{
-        backgroundColor: "rgba(185, 251, 192, 0.35)",
-        color: "#d8ffe0",
-        border: "1px solid rgba(185, 251, 192, 0.65)",
+        flexShrink: 0,
+        backgroundColor: "var(--orders-card-teal-title-color)",
+        color: "var(--orders-card-paid-ink)",
+        border: "1px solid rgba(0, 0, 0, 0.12)",
         textTransform: "none",
         fontWeight: 700,
         fontSize: "0.95rem",

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react"
 import { OrderFormValues } from "../../../models/Order"
 import { createOrder } from "../../../hooks/useAPI"
 import { useCashCart } from "../../../hooks/useCashCart"
+import { checkoutChangeAmount } from "../../../helpers/buildCreateOrderBody"
 import { moneyAmount } from "../../../helpers/money"
 import { useSession } from "../../../hooks/useSession"
 import { showNotification } from "../../../ui"
@@ -58,13 +59,16 @@ function OrderForm() {
   }
 
   const handleOnSubmit = (values: OrderFormValues) => {
+    const paid = moneyAmount(values.customer_paid_value)
+    const total = moneyAmount(orderAmount)
+    const change = checkoutChangeAmount(paid, total)
     setObservation("")
     setTakeAway(false)
-    setLeaveChangeAsCredit(false)
+    setLeaveChangeAsCredit(change > 0)
     setPendingOrder({
       ...values,
       order_amount: orderAmount,
-      customer_paid_value: moneyAmount(values.customer_paid_value),
+      customer_paid_value: paid,
       products: [...values.products],
     })
   }
@@ -74,11 +78,13 @@ function OrderForm() {
 
     setSubmitting(true)
     try {
+      const change = checkoutChangeAmount(pendingOrder.customer_paid_value, pendingOrder.order_amount)
+      const storeChangeAsCredit = change > 0 && leaveChangeAsCredit
       await createOrder({
         ...pendingOrder,
         observation,
         take_away: takeAway,
-        leave_change_as_credit: leaveChangeAsCredit,
+        leave_change_as_credit: storeChangeAsCredit,
       })
       setOrderAmount(0)
       setOrderItemList([])
@@ -136,7 +142,7 @@ function OrderForm() {
 
 function checkoutChange(order: OrderFormValues | null): number {
   if (!order) return 0
-  return (Number(order.customer_paid_value) || 0) - (Number(order.order_amount) || 0)
+  return checkoutChangeAmount(order.customer_paid_value, order.order_amount)
 }
 
 export default OrderForm

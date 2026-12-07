@@ -6,7 +6,7 @@ import { OutgoingType } from '../models/Outgoing';
 import { CustomerType } from '../models/Customer';
 import { ProductDetails } from '../models/Product';
 import type CustomerConsumption from '../models/CustomerPayment';
-import OrderItemRow from '../models/OrderItemRow';
+import { buildCreateOrderBody } from '../helpers/buildCreateOrderBody';
 import { moneyAmount } from '../helpers/money';
 
 const jsonHeaders = { 'Content-Type': 'application/json' }
@@ -71,30 +71,7 @@ export function getEnabledProducts() {
 }
 
 export function createOrder(values: OrderFormValues) {
-  const products = values.products.map((row) => {
-    const line = row as OrderItemRow
-    const price = moneyAmount(line.price)
-    const quantity = moneyAmount(line.quantity)
-    const total = typeof line.getTotal === "function" ? line.getTotal() : price * quantity
-    return {
-      id: moneyAmount(line.id),
-      name: String(line.name ?? ""),
-      quantity,
-      price,
-      total,
-    }
-  })
-
-  return fetcherJson('POST', '/api/orders', {
-    event_id: values.event_id,
-    customer_name: values.customer_name,
-    observation: values.observation ?? "",
-    customer_paid_value: moneyAmount(values.customer_paid_value),
-    order_amount: moneyAmount(values.order_amount),
-    take_away: values.take_away === true,
-    leave_change_as_credit: values.leave_change_as_credit === true,
-    products,
-  })
+  return fetcherJson('POST', '/api/orders', buildCreateOrderBody(values))
 }
 
 export function getOrders(eventId: number) {
@@ -148,11 +125,11 @@ export function getDebits() {
 }
 
 export function payDebits(customerId: number, paidValue: number) {
-  return fetcherJson('PUT', `/api/debits/${customerId}/pay`, { paid_value: paidValue })
+  return fetcherJson('PUT', `/api/debits/${customerId}/pay`, { paid_value: moneyAmount(paidValue) })
 }
 
 export function applyCustomerCredit(customerId: number, amount: number) {
-  return fetcherJson('POST', `/api/credits/${customerId}/use`, { amount })
+  return fetcherJson('POST', `/api/credits/${customerId}/use`, { amount: moneyAmount(amount) })
 }
 
 export function payOrder(orderId: number) {

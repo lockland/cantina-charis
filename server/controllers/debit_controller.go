@@ -31,9 +31,8 @@ func (c *DebitController) GetDebits(f fiber.Ctx) error {
 		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
 	}
 
-	if err := c.appendCustomersWithUnusedCredit(&customers); err != nil {
-		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
-	}
+	// Crédito é acrescentado à lista; falha aqui não pode esconder quem ainda deve.
+	_ = c.appendCustomersWithUnusedCredit(&customers)
 
 	sort.Slice(customers, func(i, j int) bool {
 		return customers[i].Name < customers[j].Name
@@ -42,11 +41,15 @@ func (c *DebitController) GetDebits(f fiber.Ctx) error {
 	response := []fiber.Map{}
 	credits, err := c.creditByCustomer(customers)
 	if err != nil {
-		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
+		credits = map[int]decimal.Decimal{}
 	}
 
 	for _, customer := range customers {
-		response = append(response, c.buildDebitRow(customer, credits[customer.ID]))
+		credit := credits[customer.ID]
+		if !credit.GreaterThan(decimal.Zero) && customer.CreditBalance.GreaterThan(decimal.Zero) {
+			credit = customer.CreditBalance
+		}
+		response = append(response, c.buildDebitRow(customer, credit))
 	}
 
 	return f.JSON(response)

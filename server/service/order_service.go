@@ -39,7 +39,8 @@ func (s *OrderService) PlaceOrder(customerName string, order *models.Order, line
 }
 
 // PlaceRegisteredOrder saves the order and, when asked, the change left as credit on the customer.
-// Unused credit covers what cash did not pay.
+// No lançamento, o saldo de crédito só abate automaticamente neste pedido quando o caixa não registrou pagamento.
+// Quitar débitos antigos com crédito é sempre manual, em Em Aberto.
 func (s *OrderService) PlaceRegisteredOrder(customerName string, order *models.Order, lines []models.OrderProduct, payment RegisterPayment) error {
 	if err := ensureEventOpenForCreate(s.EventRepository, order.EventID); err != nil {
 		return err
@@ -57,19 +58,35 @@ func (s *OrderService) PlaceRegisteredOrder(customerName string, order *models.O
 		return ErrChangeCreditWithoutChange
 	}
 
+	applyCreditOnThisOrder := placementMayConsumeCreditAutomatically(payment, order.PaidValue)
+
 	var afterSave repository.OrderCreateHook
 	if s.credit != nil {
 		customerID := order.CustomerID
 		changeToStore := troco
+		applyCredit := applyCreditOnThisOrder
 		afterSave = func(tx *gorm.DB, saved *models.Order) error {
-			if _, err := s.credit.ApplyUnusedCreditToOrderTx(tx, customerID, saved); err != nil {
-				return err
+			if applyCredit {
+				if _, err := s.credit.ApplyUnusedCreditToOrderTx(tx, customerID, saved); err != nil {
+					return err
+				}
 			}
 			return s.credit.AddTrocoAsCreditTx(tx, customerID, changeToStore)
 		}
 	}
 
 	return s.CreateOrderWithLines(order, lines, afterSave)
+}
+
+// placementMayConsumeCreditAutomatically is true only for a fiado deste pedido (nada recebido no caixa neste lançamento).
+func placementMayConsumeCreditAutomatically(payment RegisterPayment, paidOnThisOrder decimal.Decimal) bool {
+	if paidOnThisOrder.GreaterThan(decimal.Zero) {
+		return false
+	}
+	if payment.CashReceived.GreaterThan(decimal.Zero) {
+		return false
+	}
+	return true
 }
 
 // observationWithTakeaway prefixes the kitchen note when the order is to go.

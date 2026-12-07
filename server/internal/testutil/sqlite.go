@@ -11,13 +11,9 @@ import (
 	"gorm.io/gorm/logger"
 )
 
-// OpenSQLite returns a migrated GORM handle on a temporary SQLite file (tests only).
-func OpenSQLite(t *testing.T) *gorm.DB {
+func openSQLiteAt(t *testing.T, path string, cfg gorm.Config) *gorm.DB {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "test.db")
-	db, err := gorm.Open(sqlite.Open(path), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-	})
+	db, err := gorm.Open(sqlite.Open(path), &cfg)
 	require.NoError(t, err)
 	require.NoError(t, db.Exec("PRAGMA foreign_keys = ON;").Error)
 	require.NoError(t, db.AutoMigrate(
@@ -28,5 +24,28 @@ func OpenSQLite(t *testing.T) *gorm.DB {
 		&models.Order{},
 		&models.OrderProduct{},
 	))
+	if !db.Migrator().HasColumn(&models.Customer{}, "CreditBalance") {
+		require.NoError(t, db.Migrator().AddColumn(&models.Customer{}, "CreditBalance"))
+	}
 	return db
+}
+
+// OpenSQLite returns a migrated GORM handle on a temporary SQLite file (tests only).
+func OpenSQLite(t *testing.T) *gorm.DB {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "test.db")
+	return openSQLiteAt(t, path, gorm.Config{
+		Logger: logger.Default.LogMode(logger.Silent),
+	})
+}
+
+// OpenSQLiteProductionLike uses the same GORM flags as database.Connect (FullSaveAssociations).
+// Regression: Save(order) must not cascade Customer or troco-as-credit is wiped (see saveOrderRowTx).
+func OpenSQLiteProductionLike(t *testing.T) *gorm.DB {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "production-like.db")
+	return openSQLiteAt(t, path, gorm.Config{
+		Logger:               logger.Default.LogMode(logger.Silent),
+		FullSaveAssociations: true,
+	})
 }

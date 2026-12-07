@@ -11,6 +11,12 @@ import (
 	"gorm.io/gorm"
 )
 
+func TestPlacementMayConsumeCreditAutomatically(t *testing.T) {
+	assert.False(t, placementMayConsumeCreditAutomatically(RegisterPayment{CashReceived: dec("10")}, dec("0")))
+	assert.False(t, placementMayConsumeCreditAutomatically(RegisterPayment{}, dec("5")))
+	assert.True(t, placementMayConsumeCreditAutomatically(RegisterPayment{}, dec("0")))
+}
+
 func TestOrderService_PlaceOrder(t *testing.T) {
 	t.Run("given new customer name and lines when placing order then persists customer and order", func(t *testing.T) {
 		db := testutil.OpenSQLite(t)
@@ -146,6 +152,77 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, balance.Equal(dec("0")))
 
+	})
+
+	t.Run("given open debt when placing unpaid order then credit covers only the new order not the old debt", func(t *testing.T) {
+		db := testutil.OpenSQLite(t)
+		ev := models.Event{Name: "Almoço", Open: true}
+		require.NoError(t, db.Create(&ev).Error)
+		customer := models.Customer{Name: "Maria"}
+		require.NoError(t, db.Create(&customer).Error)
+		testutil.SetCustomerCredit(t, db, customer.ID, "50")
+		product := models.Product{Name: "Prato", Price: dec("1")}
+		require.NoError(t, db.Create(&product).Error)
+		oldDebt := models.Order{
+			CustomerID:  customer.ID,
+			EventID:     ev.ID,
+			OrderAmount: dec("30"),
+			PaidValue:   dec("10"),
+		}
+		require.NoError(t, db.Create(&oldDebt).Error)
+
+		svc := NewOrderService(
+			repository.NewOrderRepository(db),
+			repository.NewEventRepository(db),
+			NewCreditService(repository.NewCreditRepository(db)),
+		)
+		lines := []models.OrderProduct{{ProductID: product.ID, ProductQuantity: 1}}
+
+		unpaid := models.Order{EventID: ev.ID, OrderAmount: dec("40"), PaidValue: dec("0")}
+		require.NoError(t, svc.PlaceOrder("Maria", &unpaid, lines))
+		assert.True(t, unpaid.PaidValue.Equal(dec("40")))
+
+		var reloadedOld models.Order
+		require.NoError(t, db.First(&reloadedOld, oldDebt.ID).Error)
+		assert.True(t, reloadedOld.PaidValue.Equal(dec("10")))
+
+		balance, err := repository.NewCreditRepository(db).UnusedBalance(customer.ID)
+		require.NoError(t, err)
+		assert.True(t, balance.Equal(dec("10")))
+	})
+
+	t.Run("given open debt when placing paid order then credit is not used", func(t *testing.T) {
+		db := testutil.OpenSQLite(t)
+		ev := models.Event{Name: "Almoço", Open: true}
+		require.NoError(t, db.Create(&ev).Error)
+		customer := models.Customer{Name: "João"}
+		require.NoError(t, db.Create(&customer).Error)
+		testutil.SetCustomerCredit(t, db, customer.ID, "50")
+		product := models.Product{Name: "Prato", Price: dec("1")}
+		require.NoError(t, db.Create(&product).Error)
+		require.NoError(t, db.Create(&models.Order{
+			CustomerID:  customer.ID,
+			EventID:     ev.ID,
+			OrderAmount: dec("30"),
+			PaidValue:   dec("0"),
+		}).Error)
+
+		svc := NewOrderService(
+			repository.NewOrderRepository(db),
+			repository.NewEventRepository(db),
+			NewCreditService(repository.NewCreditRepository(db)),
+		)
+		lines := []models.OrderProduct{{ProductID: product.ID, ProductQuantity: 1}}
+
+		paid := models.Order{EventID: ev.ID, OrderAmount: dec("20"), PaidValue: dec("20")}
+		require.NoError(t, svc.PlaceRegisteredOrder("João", &paid, lines, RegisterPayment{
+			CashReceived: dec("20"),
+		}))
+		assert.True(t, paid.PaidValue.Equal(dec("20")))
+
+		balance, err := repository.NewCreditRepository(db).UnusedBalance(customer.ID)
+		require.NoError(t, err)
+		assert.True(t, balance.Equal(dec("50")))
 	})
 
 	t.Run("given troco as credit without overpay then change credit is refused", func(t *testing.T) {

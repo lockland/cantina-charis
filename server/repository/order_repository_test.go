@@ -40,6 +40,36 @@ func TestOrderRepository_CreateOrderWithLines(t *testing.T) {
 		assert.Equal(t, c.ID, ops[0].CustomerID)
 		assert.Equal(t, p.ID, ops[0].ProductID)
 	})
+
+	t.Run("given troco as credit hook when FullSaveAssociations is on then customer balance is not wiped", func(t *testing.T) {
+		db := testutil.OpenSQLiteProductionLike(t)
+		ev := models.Event{Name: "Caixa", Open: true}
+		require.NoError(t, db.Create(&ev).Error)
+		customer := models.Customer{Name: "Douglas/Gabi"}
+		require.NoError(t, db.Create(&customer).Error)
+		product := models.Product{Name: "Agua", Price: dec("4")}
+		require.NoError(t, db.Create(&product).Error)
+
+		creditRepo := NewCreditRepository(db)
+		order := models.Order{
+			EventID:     ev.ID,
+			CustomerID:  customer.ID,
+			Customer:    customer,
+			OrderAmount: dec("4"),
+			PaidValue:   dec("4"),
+		}
+		lines := []models.OrderProduct{{ProductID: product.ID, ProductQuantity: 1}}
+		troco := dec("96")
+		hook := func(tx *gorm.DB, _ *models.Order) error {
+			return creditRepo.AddCreditBalanceTx(tx, customer.ID, troco)
+		}
+		r := NewOrderRepository(db)
+		require.NoError(t, r.CreateOrderWithLines(&order, lines, hook))
+
+		balance, err := creditRepo.UnusedBalance(customer.ID)
+		require.NoError(t, err)
+		assert.True(t, balance.Equal(troco))
+	})
 }
 
 func TestOrderRepository_DeleteOrderWithProducts(t *testing.T) {
