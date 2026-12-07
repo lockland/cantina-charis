@@ -9,9 +9,9 @@ import (
 )
 
 func TestCustomerCreditMovements_UnusedBalance(t *testing.T) {
-	t.Run("grant without use is the whole amount", func(t *testing.T) {
+	t.Run("troco grant without use is the whole change", func(t *testing.T) {
 		movements := models.CustomerCreditMovements{{
-			Amount:    decimal.RequireFromString("50"),
+			Amount:    decimal.RequireFromString("-50"),
 			Direction: models.CreditDirectionGrant,
 		}}
 		assert.True(t, movements.UnusedBalance().Equal(decimal.RequireFromString("50")))
@@ -19,7 +19,7 @@ func TestCustomerCreditMovements_UnusedBalance(t *testing.T) {
 
 	t.Run("use subtracts from grants", func(t *testing.T) {
 		movements := models.CustomerCreditMovements{
-			{Amount: decimal.RequireFromString("50"), Direction: models.CreditDirectionGrant},
+			{Amount: decimal.RequireFromString("-50"), Direction: models.CreditDirectionGrant},
 			{Amount: decimal.RequireFromString("20"), Direction: models.CreditDirectionUse},
 		}
 		assert.True(t, movements.UnusedBalance().Equal(decimal.RequireFromString("30")))

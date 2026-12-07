@@ -8,6 +8,8 @@ export interface OrderFormValues {
   customer_paid_value: string | number
   order_amount: string | number
   products: OrderItemRow[]
+  take_away?: boolean
+  leave_change_as_credit?: boolean
 }
 
 export interface OrderApiRecord {

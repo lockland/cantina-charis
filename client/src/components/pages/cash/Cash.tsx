@@ -1,13 +1,13 @@
 import { Grid, Title } from "@mantine/core"
 import OrdersCardList from "../../OrdersCardList"
-import OrderForm from "./OrderForm";
-import AddOutgoingModal from "./AddOutgoingModal";
+import OrderForm from "./OrderForm"
+import AddOutgoingModal from "./AddOutgoingModal"
 
 function CashPage() {
   return (
     <Grid>
       <Grid.Col mah={750} md={6} lg={8} orderMd={1} orderSm={1} order={2} style={{ overflow: "auto" }}>
-        <Title align="center" order={2} >Pedidos</Title>
+        <Title align="center" order={2}>Pedidos</Title>
         <OrdersCardList />
       </Grid.Col>
 

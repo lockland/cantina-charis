@@ -23,45 +23,24 @@ func Connect(url string) {
 
 	Conn.Exec("PRAGMA foreign_keys = ON;")
 
-	Conn.AutoMigrate(
+	err = Conn.AutoMigrate(
 		new(models.Event),
 		new(models.Outgoing),
 		new(models.Customer),
 		new(models.Product),
 		new(models.Order),
 		new(models.OrderProduct),
-		new(models.CustomerCreditMovement),
 	)
-
-	migrateDropCustomerDebitColumn(Conn)
+	if err != nil {
+		log.Printf("AutoMigrate: %v", err)
+	}
+	// Own call: a failure on an older table, such as the outgoings unique index,
+	// must not skip creating the credit ledger.
+	err = Conn.AutoMigrate(new(models.CustomerCreditMovement))
+	if err != nil {
+		log.Printf("AutoMigrate customer credit: %v", err)
+	}
 
 	Conn.SetupJoinTable(new(models.Order), "Products", new(models.OrderProduct))
 	Conn.SetupJoinTable(new(models.Product), "Orders", new(models.OrderProduct))
-}
-
-// migrateDropCustomerDebitColumn removes legacy customers.debit_value (GORM AutoMigrate does not drop columns).
-func migrateDropCustomerDebitColumn(db *gorm.DB) {
-	type col struct {
-		Name string `gorm:"column:name"`
-	}
-	var cols []col
-	err := db.Raw(`SELECT name FROM pragma_table_info('customers')`).Scan(&cols).Error
-	if err != nil {
-		log.Printf("migrateDropCustomerDebitColumn: pragma_table_info: %v", err)
-		return
-	}
-	hasDebit := false
-	for _, c := range cols {
-		if c.Name == "debit_value" {
-			hasDebit = true
-			break
-		}
-	}
-	if !hasDebit {
-		return
-	}
-	err = db.Exec(`ALTER TABLE customers DROP COLUMN debit_value`).Error
-	if err != nil {
-		log.Printf("migrateDropCustomerDebitColumn: DROP COLUMN debit_value: %v", err)
-	}
 }

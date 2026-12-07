@@ -12,7 +12,7 @@ import (
 )
 
 func TestReportService_ListEventSummariesWithBalances(t *testing.T) {
-	t.Run("given a credit grant when summarizing then liquid funds stay sales minus expenses", func(t *testing.T) {
+	t.Run("given troco as credit when summarizing then liquid funds stay sales minus expenses", func(t *testing.T) {
 		db := testutil.OpenSQLite(t)
 		event := models.Event{
 			Name:       "Almoço",
@@ -25,7 +25,7 @@ func TestReportService_ListEventSummariesWithBalances(t *testing.T) {
 		require.NoError(t, db.Create(&models.CustomerCreditMovement{
 			CustomerID: customer.ID,
 			EventID:    event.ID,
-			Amount:     decimal.RequireFromString("50"),
+			Amount:     decimal.RequireFromString("-50"),
 			Direction:  models.CreditDirectionGrant,
 		}).Error)
 		require.NoError(t, db.Create(&models.Order{

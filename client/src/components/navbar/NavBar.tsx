@@ -38,9 +38,6 @@ function NavBar({ maw }: NavBarProps) {
                   <NavLink to="/customers-debits">Em Aberto</NavLink>
                 </li>
                 <li>
-                  <NavLink to="/customers-credits">Crédito</NavLink>
-                </li>
-                <li>
                   <NavLink to="/reports">Relatórios</NavLink>
                 </li>
               </>

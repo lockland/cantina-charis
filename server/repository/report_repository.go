@@ -96,7 +96,7 @@ from
 			on debits.event_id = events.id
 	left join (
 		select
-			sum(CAST(amount AS REAL)) as credits_received,
+			sum(ABS(CAST(amount AS REAL))) as credits_received,
 			event_id
 		from
 			customer_credit_movements

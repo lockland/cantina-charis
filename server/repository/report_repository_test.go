@@ -30,7 +30,7 @@ func TestReportRepository_ListEventSummaries(t *testing.T) {
 		assert.True(t, got[0].CreditsReceived.Equal(decimal.Zero))
 	})
 
-	t.Run("given a credit grant when listing then credits received is that grant", func(t *testing.T) {
+	t.Run("given troco as credit when listing then credits received is that change", func(t *testing.T) {
 		db := testutil.OpenSQLite(t)
 		event := models.Event{Name: "Almoço", Open: true}
 		require.NoError(t, db.Create(&event).Error)
@@ -39,7 +39,7 @@ func TestReportRepository_ListEventSummaries(t *testing.T) {
 		require.NoError(t, db.Create(&models.CustomerCreditMovement{
 			CustomerID: customer.ID,
 			EventID:    event.ID,
-			Amount:     decimal.RequireFromString("50"),
+			Amount:     decimal.RequireFromString("-50"),
 			Direction:  models.CreditDirectionGrant,
 		}).Error)
 		r := NewReportRepository(db)

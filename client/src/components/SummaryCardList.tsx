@@ -5,8 +5,8 @@ import CustomSimpleGrid from "./CustomSimpleGrid"
 import { useFormContext } from "../hooks/formContext"
 
 function SummaryCardList({ setButtonDisabled }: { setButtonDisabled: (disabled: boolean) => void }) {
-  const [changeOfMoney, setChangeOfMoney] = useState(0.00)
-  const [paidAmount, setPaidAmount] = useState(0.00)
+  const [changeOfMoney, setChangeOfMoney] = useState(0)
+  const [paidAmount, setPaidAmount] = useState(0)
 
   const { orderAmount, setOrderAmount } = useCashCart()
   const form = useFormContext()
@@ -30,7 +30,7 @@ function SummaryCardList({ setButtonDisabled }: { setButtonDisabled: (disabled: 
         onChange={setOrderAmount}
       />
       <SummaryCard
-        description="Caso não tenha sido pago, apenas digite 0 e depois tab"
+        description="0 se ainda não pagou"
         title="Valor pago"
         placeholder="0"
         onChange={handleOnChange}
@@ -41,10 +41,8 @@ function SummaryCardList({ setButtonDisabled }: { setButtonDisabled: (disabled: 
         readonly
         amount={changeOfMoney}
       />
-    </CustomSimpleGrid >
-
+    </CustomSimpleGrid>
   )
 }
-
 
 export default SummaryCardList

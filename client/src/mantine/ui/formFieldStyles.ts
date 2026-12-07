@@ -16,3 +16,14 @@ export const appDatePickerFieldStyles = {
 export const appFormLabelOnlyStyles = {
   label: { color: "var(--main-color)" },
 }
+
+/** Campos dentro de modais (fundo azul): área de digitação branca e borda leve. */
+export const appModalFieldStyles = {
+  label: { color: "var(--main-color)" },
+  input: {
+    backgroundColor: "#ffffff",
+    border: "1px solid #cbd5e1",
+    borderRadius: 8,
+    color: "#1e293b",
+  },
+}

@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/lockland/cantina-charis/server/service"
@@ -16,39 +17,32 @@ func NewCreditController(credits *service.CreditService) CreditController {
 	return CreditController{credits: credits}
 }
 
-type grantCreditBody struct {
-	CustomerID int             `json:"customer_id"`
-	Amount     decimal.Decimal `json:"amount"`
-}
-
 type useCreditBody struct {
 	Amount decimal.Decimal `json:"amount"`
+}
+
+func (c *CreditController) GetBalance(f fiber.Ctx) error {
+	name := strings.TrimSpace(f.Query("customer_name"))
+	balance := decimal.Zero
+	var err error
+	if name != "" {
+		balance, err = c.credits.UnusedBalanceByName(name)
+	}
+	if err != nil {
+		return f.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+	return f.JSON(fiber.Map{
+		"customer_name": name,
+		"unused_credit": balance,
+	})
 }
 
 func (c *CreditController) GetCredits(f fiber.Ctx) error {
 	lists, err := c.credits.ListCreditPositions()
 	if err != nil {
-		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
+		return f.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 	return f.JSON(lists)
-}
-
-func (c *CreditController) GrantCredit(f fiber.Ctx) error {
-	var body grantCreditBody
-	if err := f.Bind().Body(&body); err != nil {
-		return f.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Corpo inválido"})
-	}
-	if body.CustomerID <= 0 {
-		return f.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Cliente inválido"})
-	}
-	err := c.credits.GrantCustomerCredit(body.CustomerID, body.Amount)
-	if err != nil {
-		return respondCreditError(f, err)
-	}
-	return f.JSON(fiber.Map{
-		"customer_id": body.CustomerID,
-		"amount":      body.Amount,
-	})
 }
 
 func (c *CreditController) UseCredit(f fiber.Ctx) error {
@@ -74,8 +68,6 @@ func respondCreditError(f fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, service.ErrCreditCustomerNotFound):
 		return f.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Cliente não encontrado"})
-	case errors.Is(err, service.ErrEventClosed):
-		return respondEventClosedJSON(f)
 	case errors.Is(err, service.ErrCreditAmountNotPositive):
 		return f.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "O valor do crédito precisa ser maior que zero"})
 	case errors.Is(err, service.ErrCreditInsufficient):

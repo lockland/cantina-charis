@@ -19,32 +19,6 @@ func NewCreditService(repo *repository.CreditRepository) *CreditService {
 	return &CreditService{CreditRepository: repo}
 }
 
-// GrantCustomerCredit records money received on the open cash register.
-// The form does not send an event id: the money belongs to the register that is open now.
-func (s *CreditService) GrantCustomerCredit(customerID int, amount decimal.Decimal) error {
-	if !amount.GreaterThan(decimal.Zero) {
-		return ErrCreditAmountNotPositive
-	}
-	return s.Transaction(func(tx *gorm.DB) error {
-		if _, err := s.FindCustomerByIDTx(tx, customerID); err != nil {
-			return mapCreditCustomerErr(err)
-		}
-		event, err := s.FindLatestOpenEventTx(tx)
-		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return ErrEventClosed
-			}
-			return err
-		}
-		return s.CreateMovementTx(tx, &models.CustomerCreditMovement{
-			CustomerID: customerID,
-			EventID:    event.ID,
-			Amount:     amount,
-			Direction:  models.CreditDirectionGrant,
-		})
-	})
-}
-
 // UseCustomerCredit applies amount to the customer's open orders, oldest first.
 // The applied value is the smaller of amount and what the orders still owe:
 // credit past the debt would have no order to attach to, so that part stays unused.
@@ -63,6 +37,12 @@ func (s *CreditService) UseCustomerCredit(customerID int, amount decimal.Decimal
 		return decimal.Zero, err
 	}
 	return applied, nil
+}
+
+// UnusedBalances returns the positive credit still available for each customer.
+// A customer with no movements is present with zero.
+func (s *CreditService) UnusedBalances(customerIDs []int) (map[int]decimal.Decimal, error) {
+	return s.CreditRepository.UnusedBalances(customerIDs)
 }
 
 // ListCreditPositions returns the three readings for customers who have received credit.

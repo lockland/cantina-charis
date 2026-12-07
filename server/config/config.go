@@ -52,17 +52,15 @@ func FiberConfig() fiber.Config {
 			if errors.As(err, &e) {
 				code = e.Code
 			}
-			slog.Error("http request failed",
-				"method", c.Method(),
-				"path", c.Path(),
-				"status", code,
-				"error", err,
-			)
-			c.Set(fiber.HeaderContentType, fiber.MIMETextPlainCharsetUTF8)
-			if e != nil {
-				return c.Status(code).SendString(e.Message)
+			if code >= fiber.StatusInternalServerError {
+				slog.Error("http request failed",
+					"method", c.Method(),
+					"path", c.Path(),
+					"status", code,
+					"error", err,
+				)
 			}
-			return c.Status(code).SendString("Internal Server Error")
+			return middleware.RespondWithClientFacingHTTPError(c, err)
 		},
 	}
 }
@@ -128,7 +126,8 @@ func setupApiRoutes(app *fiber.App) {
 	orderRepo := repository.NewOrderRepository(db)
 	eventRepo := repository.NewEventRepository(db)
 	eventSvc := service.NewEventService(eventRepo)
-	orderController := controllers.NewOrderController(service.NewOrderService(orderRepo, eventRepo))
+	creditRepo := repository.NewCreditRepository(db)
+	orderController := controllers.NewOrderController(service.NewOrderService(orderRepo, eventRepo, creditRepo))
 	api.Post("/orders", orderController.CreateOrder)
 	api.Get("/orders", orderController.GetOrders)
 	api.Get("/orders/active", orderController.GetActiveOrders)
@@ -166,14 +165,14 @@ func setupApiRoutes(app *fiber.App) {
 	api.Get("/customers", customerController.GetCustomers)
 
 	debitRepo := repository.NewDebitRepository(db)
-	debitController := controllers.NewDebitController(service.NewDebitService(debitRepo))
+	creditSvc := service.NewCreditService(creditRepo)
+	debitController := controllers.NewDebitController(service.NewDebitService(debitRepo), creditSvc)
 	api.Get("/debits", debitController.GetDebits)
 	api.Put("/debits/:customer_id/pay", debitController.PayDebits)
 
-	creditRepo := repository.NewCreditRepository(db)
-	creditController := controllers.NewCreditController(service.NewCreditService(creditRepo))
+	creditController := controllers.NewCreditController(creditSvc)
+	api.Get("/credits/balance", creditController.GetBalance)
 	api.Get("/credits", creditController.GetCredits)
-	api.Post("/credits", creditController.GrantCredit)
 	api.Post("/credits/:customer_id/use", creditController.UseCredit)
 
 	// Grupo /reports: rotas fixas antes de :param (balance/:lastDays, consumption/:customer_id)

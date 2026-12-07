@@ -8,18 +8,21 @@ import { useEffect, useState } from "react"
 import { OrderFormValues } from "../../../models/Order"
 import { createOrder } from "../../../hooks/useAPI"
 import { useCashCart } from "../../../hooks/useCashCart"
+import { moneyAmount } from "../../../helpers/money"
 import { useSession } from "../../../hooks/useSession"
 import { showNotification } from "../../../ui"
-import { OrderObservationModal } from "./OrderObservationModal"
+import { OrderCheckoutModal } from "./OrderCheckoutModal"
 
 function OrderForm() {
   const [buttonDisabled, setButtonDisabled] = useState(true)
   const [cashSessionVersion, setCashSessionVersion] = useState(0)
   const [pendingOrder, setPendingOrder] = useState<OrderFormValues | null>(null)
   const [observation, setObservation] = useState("")
+  const [takeAway, setTakeAway] = useState(false)
+  const [leaveChangeAsCredit, setLeaveChangeAsCredit] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const { openEvent, openEventHydrated } = useSession()
-  const { setOrderAmount, setOrderItemList } = useCashCart()
+  const { orderAmount, setOrderAmount, setOrderItemList } = useCashCart()
 
   const form = useForm({
     initialValues: {
@@ -32,10 +35,10 @@ function OrderForm() {
     },
 
     validate: {
-      customer_name: (value: string) => (value.length > 0) ? null : 'Selecione um cliente por favor!',
-      products: (value: OrderItemRow[]) => (value.length > 0) ? null : 'Adicione algum produto para continuar',
+      customer_name: (value: string) => (value.length > 0) ? null : "Selecione um cliente por favor!",
+      products: (value: OrderItemRow[]) => (value.length > 0) ? null : "Adicione algum produto para continuar",
     },
-  });
+  })
 
   useEffect(() => {
     if (openEventHydrated && openEvent.event_id > 0) {
@@ -43,15 +46,27 @@ function OrderForm() {
     }
   }, [openEventHydrated, openEvent.event_id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleOnSubmit = (values: OrderFormValues) => {
-    setObservation("")
-    setPendingOrder({ ...values, products: [...values.products] })
-  }
+  useEffect(() => {
+    form.setFieldValue("order_amount", orderAmount)
+  }, [orderAmount]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleCancelObservation = () => {
-    if (submitting) return
+  const resetCheckout = () => {
     setPendingOrder(null)
     setObservation("")
+    setTakeAway(false)
+    setLeaveChangeAsCredit(false)
+  }
+
+  const handleOnSubmit = (values: OrderFormValues) => {
+    setObservation("")
+    setTakeAway(false)
+    setLeaveChangeAsCredit(false)
+    setPendingOrder({
+      ...values,
+      order_amount: orderAmount,
+      customer_paid_value: moneyAmount(values.customer_paid_value),
+      products: [...values.products],
+    })
   }
 
   const handleConfirmOrder = async () => {
@@ -59,7 +74,12 @@ function OrderForm() {
 
     setSubmitting(true)
     try {
-      await createOrder({ ...pendingOrder, observation })
+      await createOrder({
+        ...pendingOrder,
+        observation,
+        take_away: takeAway,
+        leave_change_as_credit: leaveChangeAsCredit,
+      })
       setOrderAmount(0)
       setOrderItemList([])
       form.setValues({
@@ -73,8 +93,7 @@ function OrderForm() {
       form.clearErrors()
       setButtonDisabled(true)
       setCashSessionVersion((v) => v + 1)
-      setPendingOrder(null)
-      setObservation("")
+      resetCheckout()
     } catch (error) {
       showNotification({
         title: "Falha ao registrar pedido",
@@ -88,12 +107,17 @@ function OrderForm() {
 
   return (
     <Box>
-      <OrderObservationModal
+      <OrderCheckoutModal
         opened={pendingOrder !== null}
-        observation={observation}
         submitting={submitting}
+        change={checkoutChange(pendingOrder)}
+        takeAway={takeAway}
+        leaveChangeAsCredit={leaveChangeAsCredit}
+        observation={observation}
+        onTakeAwayChange={setTakeAway}
+        onLeaveChangeAsCreditChange={setLeaveChangeAsCredit}
         onObservationChange={setObservation}
-        onCancel={handleCancelObservation}
+        onCancel={() => { if (!submitting) resetCheckout() }}
         onConfirm={() => void handleConfirmOrder()}
       />
       <FormProvider form={form}>
@@ -108,6 +132,11 @@ function OrderForm() {
       </FormProvider>
     </Box>
   )
+}
+
+function checkoutChange(order: OrderFormValues | null): number {
+  if (!order) return 0
+  return (Number(order.customer_paid_value) || 0) - (Number(order.order_amount) || 0)
 }
 
 export default OrderForm

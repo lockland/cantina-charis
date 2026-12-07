@@ -10,11 +10,12 @@ import (
 )
 
 type DebitController struct {
-	debits *service.DebitService
+	debits  *service.DebitService
+	credits *service.CreditService
 }
 
-func NewDebitController(debits *service.DebitService) DebitController {
-	return DebitController{debits: debits}
+func NewDebitController(debits *service.DebitService, credits *service.CreditService) DebitController {
+	return DebitController{debits: debits, credits: credits}
 }
 
 type payDebitsBody struct {
@@ -30,6 +31,10 @@ func (c *DebitController) GetDebits(f fiber.Ctx) error {
 	}
 
 	response := []fiber.Map{}
+	credits, err := c.creditByCustomer(customers)
+	if err != nil {
+		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
+	}
 
 	for _, customer := range customers {
 		orders := []fiber.Map{}
@@ -55,11 +60,23 @@ func (c *DebitController) GetDebits(f fiber.Ctx) error {
 				"name": customer.Name,
 			},
 			"total":  customer.Orders.ResidualValue(),
+			"credit": credits[customer.ID],
 			"orders": orders,
 		})
 	}
 
 	return f.JSON(response)
+}
+
+func (c *DebitController) creditByCustomer(customers []models.Customer) (map[int]decimal.Decimal, error) {
+	if c.credits == nil || len(customers) == 0 {
+		return map[int]decimal.Decimal{}, nil
+	}
+	ids := make([]int, 0, len(customers))
+	for _, customer := range customers {
+		ids = append(ids, customer.ID)
+	}
+	return c.credits.UnusedBalances(ids)
 }
 
 func (c *DebitController) PayDebits(f fiber.Ctx) error {
@@ -106,12 +123,22 @@ func (c *DebitController) PayDebits(f fiber.Ctx) error {
 		})
 	}
 
+	credit := decimal.Zero
+	if c.credits != nil {
+		balances, balanceErr := c.credits.UnusedBalances([]int{customer.ID})
+		if balanceErr != nil {
+			return f.Status(fiber.StatusInternalServerError).SendString(balanceErr.Error())
+		}
+		credit = balances[customer.ID]
+	}
+
 	response := fiber.Map{
 		"customer": fiber.Map{
 			"id":   customer.ID,
 			"name": customer.Name,
 		},
 		"total":  customer.Orders.ResidualValue(),
+		"credit": credit,
 		"orders": orders,
 	}
 

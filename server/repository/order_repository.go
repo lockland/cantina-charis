@@ -24,7 +24,8 @@ func (r *OrderRepository) FirstOrCreateCustomerByName(name string, customer *mod
 }
 
 // CreateOrderWithLines saves the order and merged line items in one transaction, then reloads associations.
-func (r *OrderRepository) CreateOrderWithLines(order *models.Order, lines []models.OrderProduct) error {
+// creditMovement, when set, is stored with this order. It is either credit used on the order or change left as credit.
+func (r *OrderRepository) CreateOrderWithLines(order *models.Order, lines []models.OrderProduct, creditMovement *models.CustomerCreditMovement) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(order).Error; err != nil {
 			return err
@@ -33,11 +34,25 @@ func (r *OrderRepository) CreateOrderWithLines(order *models.Order, lines []mode
 		if err := tx.Save(&items).Error; err != nil {
 			return err
 		}
+		if err := saveCreditMovementTx(tx, order, creditMovement); err != nil {
+			return err
+		}
 		return tx.
 			Preload("OrderProduct.Product").
 			Preload(clause.Associations).
 			Find(order).Error
 	})
+}
+
+func saveCreditMovementTx(tx *gorm.DB, order *models.Order, creditMovement *models.CustomerCreditMovement) error {
+	if creditMovement == nil {
+		return nil
+	}
+	orderID := order.ID
+	creditMovement.OrderID = &orderID
+	creditMovement.CustomerID = order.CustomerID
+	creditMovement.EventID = order.EventID
+	return tx.Create(creditMovement).Error
 }
 
 // ListAllOrders loads all orders with preloads used by the API.
@@ -85,6 +100,9 @@ func (r *OrderRepository) findOrderEventID(orderID int) (int, error) {
 func (r *OrderRepository) deleteOrderAndLines(orderID int) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("order_id = ?", orderID).Delete(&models.OrderProduct{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("order_id = ?", orderID).Delete(&models.CustomerCreditMovement{}).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&models.Order{ID: orderID}).Error

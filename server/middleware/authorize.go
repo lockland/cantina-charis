@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"net/http"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -41,7 +40,7 @@ func Authorize() fiber.Handler {
 		}
 
 		if !allowed {
-			return c.Status(http.StatusForbidden).SendString("Forbidden")
+			return fiber.NewError(fiber.StatusForbidden, "Forbidden")
 		}
 		return c.Next()
 	}

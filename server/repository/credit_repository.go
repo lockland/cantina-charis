@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"errors"
+
 	"github.com/lockland/cantina-charis/server/models"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
@@ -74,6 +76,66 @@ func (r *CreditRepository) UpdateOrderPaidValueTx(tx *gorm.DB, orderID int, paid
 	return tx.Model(&models.Order{ID: orderID}).Update("paid_value", paidValue).Error
 }
 
+const unusedBalancesSQL = `
+SELECT
+	customer_id,
+	COALESCE(SUM(CASE direction
+		WHEN 'grant' THEN ABS(CAST(amount AS REAL))
+		WHEN 'use' THEN -ABS(CAST(amount AS REAL))
+		ELSE 0 END), 0) AS balance
+FROM customer_credit_movements
+WHERE customer_id IN ?
+GROUP BY customer_id
+`
+
+type customerUnusedBalanceRow struct {
+	CustomerID int             `gorm:"column:customer_id"`
+	Balance    decimal.Decimal `gorm:"column:balance"`
+}
+
+// UnusedBalances returns the positive credit still available for each customer.
+// Customers with no movements appear with zero without loading movement rows.
+func (r *CreditRepository) UnusedBalances(customerIDs []int) (map[int]decimal.Decimal, error) {
+	balances := make(map[int]decimal.Decimal, len(customerIDs))
+	for _, customerID := range customerIDs {
+		balances[customerID] = decimal.Zero
+	}
+	if len(customerIDs) == 0 {
+		return balances, nil
+	}
+	var rows []customerUnusedBalanceRow
+	err := r.db.Raw(unusedBalancesSQL, customerIDs).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		balances[row.CustomerID] = row.Balance
+	}
+	return balances, nil
+}
+
+// UnusedBalance is the customer's advance that no order has used yet.
+func (r *CreditRepository) UnusedBalance(customerID int) (decimal.Decimal, error) {
+	balances, err := r.UnusedBalances([]int{customerID})
+	if err != nil {
+		return decimal.Zero, err
+	}
+	return balances[customerID], nil
+}
+
+// UnusedBalanceByName returns zero when the name is not a customer yet.
+func (r *CreditRepository) UnusedBalanceByName(name string) (decimal.Decimal, error) {
+	var customer models.Customer
+	err := r.db.Where("name = ?", name).First(&customer).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return decimal.Zero, nil
+	}
+	if err != nil {
+		return decimal.Zero, err
+	}
+	return r.UnusedBalance(customer.ID)
+}
+
 // ListCustomerIDsWithGrant returns customers who received at least one credit.
 func (r *CreditRepository) ListCustomerIDsWithGrant() ([]int, error) {
 	var ids []int
@@ -84,13 +146,16 @@ func (r *CreditRepository) ListCustomerIDsWithGrant() ([]int, error) {
 	return ids, err
 }
 
-// ListMovementsForCustomers loads movements for the given customers.
+// ListMovementsForCustomers loads the fields needed to build credit positions.
 func (r *CreditRepository) ListMovementsForCustomers(customerIDs []int) (models.CustomerCreditMovements, error) {
 	if len(customerIDs) == 0 {
 		return models.CustomerCreditMovements{}, nil
 	}
 	var movements models.CustomerCreditMovements
-	err := r.db.Where("customer_id IN ?", customerIDs).Find(&movements).Error
+	err := r.db.
+		Select("customer_id", "direction", "amount", "order_id").
+		Where("customer_id IN ?", customerIDs).
+		Find(&movements).Error
 	return movements, err
 }
 

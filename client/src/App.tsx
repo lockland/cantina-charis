@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import NavBar from "./components/navbar/NavBar";
 import Products from "./components/pages/products/Products";
@@ -11,7 +11,6 @@ import ReportConsumptionByCustomerPage from './components/pages/reports/ReportPa
 import ReportSoldProductsPage from './components/pages/reports/ReportSoldProductsPage';
 import ReportOutgoingsPage from './components/pages/reports/ReportOutgoingsPage';
 import Debits from './components/pages/debits/Debits';
-import Credits from './components/pages/credits/Credits';
 import Home from './components/pages/home/Home';
 import { Container, Space } from '@mantine/core';
 
@@ -79,7 +78,7 @@ function App() {
               <Route path="outgoings" element={<ReportOutgoingsPage />} />
             </Route>
             <Route path="/customers-debits" element={<Debits />} />
-            <Route path="/customers-credits" element={<Credits />} />
+            <Route path="/customers-credits" element={<Navigate to="/customers-debits" replace />} />
           </Routes>
         </ViewerRouteGuard>
       </Container>

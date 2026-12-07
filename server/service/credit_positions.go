@@ -63,11 +63,10 @@ func emptyCreditLists() CreditLists {
 
 func buildCreditLists(customers []models.Customer, movements models.CustomerCreditMovements, orders []models.Order) CreditLists {
 	lists := emptyCreditLists()
-	byCustomer := map[int]models.CustomerCreditMovements{}
+	byCustomer := movements.ByCustomer()
 	paidByCredit := map[int]decimal.Decimal{}
 	for i := range movements {
 		movement := movements[i]
-		byCustomer[movement.CustomerID] = append(byCustomer[movement.CustomerID], movement)
 		if movement.Direction != models.CreditDirectionUse || movement.OrderID == nil {
 			continue
 		}

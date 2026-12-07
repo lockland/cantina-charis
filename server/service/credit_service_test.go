@@ -50,44 +50,47 @@ func createOrder(t *testing.T, db *gorm.DB, customer models.Customer, event mode
 	return order
 }
 
-func TestCreditService_GrantCustomerCredit(t *testing.T) {
-	t.Run("given no open event when granting then event is closed", func(t *testing.T) {
-		svc, db := newCreditService(t)
-		customer := createCustomer(t, db, "Ana")
-		err := svc.GrantCustomerCredit(customer.ID, creditDec("50"))
-		assert.ErrorIs(t, err, ErrEventClosed)
-	})
+// createTrocoAsCredit inserts the same grant row the caixa writes when troco vira crédito.
+func createTrocoAsCredit(t *testing.T, db *gorm.DB, customer models.Customer, event models.Event, change string) {
+	t.Helper()
+	changeAmount := creditDec(change)
+	require.True(t, changeAmount.GreaterThan(decimal.Zero))
+	require.NoError(t, db.Create(&models.CustomerCreditMovement{
+		CustomerID: customer.ID,
+		EventID:    event.ID,
+		Amount:     changeAmount.Neg(),
+		Direction:  models.CreditDirectionGrant,
+	}).Error)
+}
 
-	t.Run("given only a closed event when granting then event is closed", func(t *testing.T) {
+func TestCreditService_UnusedBalances(t *testing.T) {
+	t.Run("given grants and uses when batching then each customer gets the net balance", func(t *testing.T) {
 		svc, db := newCreditService(t)
-		closed := models.Event{Name: "Fechado", Open: true}
-		require.NoError(t, db.Create(&closed).Error)
-		require.NoError(t, db.Model(&closed).Update("Open", false).Error)
-		customer := createCustomer(t, db, "Ana")
-		err := svc.GrantCustomerCredit(customer.ID, creditDec("50"))
-		assert.ErrorIs(t, err, ErrEventClosed)
-	})
+		event := createOpenEvent(t, db, "Almoço")
+		withCredit := createCustomer(t, db, "Ana")
+		onlyGrant := createCustomer(t, db, "Bia")
+		noMovements := createCustomer(t, db, "Célia")
+		createTrocoAsCredit(t, db, withCredit, event, "50")
+		createTrocoAsCredit(t, db, onlyGrant, event, "20")
+		order := createOrder(t, db, withCredit, event, "15", time.Now())
+		_, err := svc.UseCustomerCredit(withCredit.ID, creditDec("15"))
+		require.NoError(t, err)
+		require.NotZero(t, order.ID)
 
-	t.Run("given unknown customer when granting then customer not found", func(t *testing.T) {
-		svc, db := newCreditService(t)
-		createOpenEvent(t, db, "Almoço")
-		err := svc.GrantCustomerCredit(999, creditDec("10"))
-		assert.ErrorIs(t, err, ErrCreditCustomerNotFound)
+		balances, err := svc.UnusedBalances([]int{withCredit.ID, onlyGrant.ID, noMovements.ID})
+		require.NoError(t, err)
+		assert.True(t, balances[withCredit.ID].Equal(creditDec("35")))
+		assert.True(t, balances[onlyGrant.ID].Equal(creditDec("20")))
+		assert.True(t, balances[noMovements.ID].Equal(decimal.Zero))
 	})
+}
 
-	t.Run("given a non positive amount when granting then amount is refused", func(t *testing.T) {
+func TestCreditService_ListCreditPositions(t *testing.T) {
+	t.Run("given troco as credit when listing then the customer has unused balance", func(t *testing.T) {
 		svc, db := newCreditService(t)
-		createOpenEvent(t, db, "Almoço")
+		event := createOpenEvent(t, db, "Almoço")
 		customer := createCustomer(t, db, "Ana")
-		err := svc.GrantCustomerCredit(customer.ID, decimal.Zero)
-		assert.ErrorIs(t, err, ErrCreditAmountNotPositive)
-	})
-
-	t.Run("given an open event when granting then the customer has unused credit and no consumption", func(t *testing.T) {
-		svc, db := newCreditService(t)
-		createOpenEvent(t, db, "Almoço")
-		customer := createCustomer(t, db, "Ana")
-		require.NoError(t, svc.GrantCustomerCredit(customer.ID, creditDec("50")))
+		createTrocoAsCredit(t, db, customer, event, "50")
 
 		lists, err := svc.ListCreditPositions()
 		require.NoError(t, err)
@@ -104,7 +107,7 @@ func TestCreditService_UseCustomerCredit(t *testing.T) {
 		svc, db := newCreditService(t)
 		event := createOpenEvent(t, db, "Almoço")
 		customer := createCustomer(t, db, "Ana")
-		require.NoError(t, svc.GrantCustomerCredit(customer.ID, creditDec("100")))
+		createTrocoAsCredit(t, db, customer, event, "100")
 		now := time.Now()
 		first := createOrder(t, db, customer, event, "80", now)
 		second := createOrder(t, db, customer, event, "40", now.Add(time.Minute))
@@ -132,7 +135,7 @@ func TestCreditService_UseCustomerCredit(t *testing.T) {
 		svc, db := newCreditService(t)
 		event := createOpenEvent(t, db, "Almoço")
 		customer := createCustomer(t, db, "Ana")
-		require.NoError(t, svc.GrantCustomerCredit(customer.ID, creditDec("10")))
+		createTrocoAsCredit(t, db, customer, event, "10")
 		order := createOrder(t, db, customer, event, "50", time.Now())
 
 		_, err := svc.UseCustomerCredit(customer.ID, creditDec("11"))
@@ -145,9 +148,9 @@ func TestCreditService_UseCustomerCredit(t *testing.T) {
 
 	t.Run("given credit and no open order when using then there is nothing to pay", func(t *testing.T) {
 		svc, db := newCreditService(t)
-		createOpenEvent(t, db, "Almoço")
+		event := createOpenEvent(t, db, "Almoço")
 		customer := createCustomer(t, db, "Ana")
-		require.NoError(t, svc.GrantCustomerCredit(customer.ID, creditDec("10")))
+		createTrocoAsCredit(t, db, customer, event, "10")
 
 		_, err := svc.UseCustomerCredit(customer.ID, creditDec("1"))
 		assert.ErrorIs(t, err, ErrCreditNoOutstanding)
@@ -162,7 +165,7 @@ func TestCreditService_UseCustomerCredit(t *testing.T) {
 		svc, db := newCreditService(t)
 		event := createOpenEvent(t, db, "Almoço")
 		customer := createCustomer(t, db, "Ana")
-		require.NoError(t, svc.GrantCustomerCredit(customer.ID, creditDec("50")))
+		createTrocoAsCredit(t, db, customer, event, "50")
 		order := createOrder(t, db, customer, event, "20", time.Now())
 
 		lists, err := svc.ListCreditPositions()
@@ -189,7 +192,7 @@ func TestCreditService_UseCustomerCredit(t *testing.T) {
 		svc, db := newCreditService(t)
 		event := createOpenEvent(t, db, "Almoço")
 		customer := createCustomer(t, db, "Ana")
-		require.NoError(t, svc.GrantCustomerCredit(customer.ID, creditDec("50")))
+		createTrocoAsCredit(t, db, customer, event, "50")
 		now := time.Now()
 		paid := createOrder(t, db, customer, event, "20", now)
 		open := createOrder(t, db, customer, event, "15", now.Add(time.Minute))
@@ -212,7 +215,7 @@ func TestCreditService_UseCustomerCredit(t *testing.T) {
 		svc, db := newCreditService(t)
 		event := createOpenEvent(t, db, "Almoço")
 		customer := createCustomer(t, db, "Ana")
-		require.NoError(t, svc.GrantCustomerCredit(customer.ID, creditDec("50")))
+		createTrocoAsCredit(t, db, customer, event, "50")
 		createOrder(t, db, customer, event, "20", time.Now())
 
 		applied, err := svc.UseCustomerCredit(customer.ID, creditDec("50"))

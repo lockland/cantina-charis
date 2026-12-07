@@ -1,9 +1,13 @@
 package middleware
 
 import (
+	"bytes"
 	"encoding/base64"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -31,6 +35,35 @@ func TestParseBasicAuth(t *testing.T) {
 		raw := base64.StdEncoding.EncodeToString([]byte("nocolon"))
 		_, _, ok := parseBasicAuth("Basic " + raw)
 		assert.False(t, ok)
+	})
+}
+
+func TestBasicAuthRejection(t *testing.T) {
+	t.Run("given admin and wrong password when check then senha incorreta", func(t *testing.T) {
+		assert.Equal(t, "senha incorreta", basicAuthRejection("admin", adminPassword+"errada"))
+	})
+
+	t.Run("given configured password when check then accepted", func(t *testing.T) {
+		assert.Empty(t, basicAuthRejection("admin", adminPassword))
+	})
+}
+
+func TestAuthLogsWrongPassword(t *testing.T) {
+	t.Run("given admin and wrong password when request then fiber access log shows senha incorreta", func(t *testing.T) {
+		var logs bytes.Buffer
+		app := fiber.New(fiber.Config{ErrorHandler: RespondWithClientFacingHTTPError})
+		app.Use(logger.New(logger.Config{Stream: &logs, DisableColors: true}))
+		app.Use(Auth())
+		app.Get("/api/auth/me", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+
+		wrongPassword := adminPassword + "errada"
+		req := httptest.NewRequest(fiber.MethodGet, "/api/auth/me", nil)
+		req.SetBasicAuth("admin", wrongPassword)
+		resp, err := app.Test(req)
+		require.NoError(t, err)
+		assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+		assert.Contains(t, logs.String(), "senha incorreta")
+		assert.NotContains(t, logs.String(), wrongPassword)
 	})
 }
 

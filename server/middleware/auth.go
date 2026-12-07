@@ -4,7 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
-	"net/http"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -33,14 +33,22 @@ func init() {
 	}
 }
 
-func validateBasicAuth(username, password string) bool {
+// basicAuthRejection explains a refused login. The password stays out of the
+// message because the Fiber access log is where this text is written.
+func basicAuthRejection(username, password string) string {
 	switch username {
 	case "admin":
-		return password == adminPassword
+		if password == adminPassword {
+			return ""
+		}
+		return "senha incorreta"
 	case "viewer":
-		return password == viewerPassword
+		if password == viewerPassword {
+			return ""
+		}
+		return "senha incorreta"
 	default:
-		return false
+		return "usuário desconhecido"
 	}
 }
 
@@ -113,29 +121,64 @@ func Auth() fiber.Handler {
 		}
 
 		if role == "" {
-			auth := c.Get("Authorization")
-			if user, pass, ok := parseBasicAuth(auth); ok && validateBasicAuth(user, pass) {
-				role, username = user, user
-				cookie := makeSessionCookie(role, username)
-				c.Cookie(&fiber.Cookie{
-					Name:     sessionCookieName,
-					Value:    cookie,
-					Path:     "/",
-					MaxAge:   int(sessionDuration.Seconds()),
-					HTTPOnly: true,
-					SameSite: "Strict",
-					Secure:   c.Protocol() == "https",
-				})
-			}
+			role, username = acceptBasicAuth(c)
 		}
 
 		if role == "" {
 			c.Set("WWW-Authenticate", `Basic realm="Cantina Charis"`)
-			return c.Status(http.StatusUnauthorized).SendString("Unauthorized")
+			return loginUnauthorizedError(c)
 		}
 
 		c.Locals("role", role)
 		c.Locals("username", username)
 		return c.Next()
 	}
+}
+
+func loginUnauthorizedError(c fiber.Ctx) error {
+	detail := loginFailureDetail(c)
+	if detail == "" {
+		detail = "Unauthorized"
+	}
+	return fiber.NewError(fiber.StatusUnauthorized, detail)
+}
+
+func loginFailureDetail(c fiber.Ctx) string {
+	header := c.Get("Authorization")
+	if header == "" {
+		return ""
+	}
+
+	user, password, ok := parseBasicAuth(header)
+	if !ok {
+		return "credencial de login inválida"
+	}
+	if reason := basicAuthRejection(user, password); reason != "" {
+		return fmt.Sprintf("%s username=%s", reason, user)
+	}
+	return ""
+}
+
+func acceptBasicAuth(c fiber.Ctx) (role, username string) {
+	header := c.Get("Authorization")
+	if header == "" {
+		return "", ""
+	}
+
+	user, password, ok := parseBasicAuth(header)
+	if !ok || basicAuthRejection(user, password) != "" {
+		return "", ""
+	}
+
+	role, username = user, user
+	c.Cookie(&fiber.Cookie{
+		Name:     sessionCookieName,
+		Value:    makeSessionCookie(role, username),
+		Path:     "/",
+		MaxAge:   int(sessionDuration.Seconds()),
+		HTTPOnly: true,
+		SameSite: "Strict",
+		Secure:   c.Protocol() == "https",
+	})
+	return role, username
 }

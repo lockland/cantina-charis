@@ -1,7 +1,7 @@
 import DecimalFormatter from "../helpers/Decimal"
 
 export interface DebitOrderType {
-  event_name: number,
+  event_name: string,
   order_date: Date,
   order_amount: any,
   paid_value: any,
@@ -15,7 +15,7 @@ export interface DebitOrderType {
 
 export default class DebitOrder implements DebitOrderType {
   constructor(
-    public event_name: number,
+    public event_name: string,
     public order_date: Date,
     public order_amount: any,
     public paid_value: any,

@@ -1,6 +1,13 @@
 import ProductListItem, { ProductDetails } from "../../../models/Product";
-import { Button, Group, Modal, Space } from "@mantine/core";
-import { AppTextInput, CurrencyNumberInput, useForm, useMediaQuery } from "../../../ui";
+import { Stack } from "@mantine/core";
+import {
+  AppModal,
+  AppTextInput,
+  CurrencyNumberInput,
+  ModalFooterActions,
+  appModalFieldStyles,
+  useForm,
+} from "../../../ui";
 import { RealIcon } from "../cash/RealIcon";
 
 interface ModalProps {
@@ -13,8 +20,6 @@ interface ModalProps {
 }
 
 function ProductModal({ product, opened, closeModal, onSubmit, modalTitle, submitting = false }: ModalProps) {
-  const isMobile = useMediaQuery("(max-width: 787px)");
-
   const form = useForm({
     initialValues: {
       product_id: product.id,
@@ -29,42 +34,41 @@ function ProductModal({ product, opened, closeModal, onSubmit, modalTitle, submi
   })
 
   return (
-    <Modal
+    <AppModal
       opened={opened}
       onClose={closeModal}
       title={modalTitle}
-      fullScreen={isMobile}
-      transitionProps={{ transition: 'fade', duration: 200 }}
-
     >
-      <form
-        onSubmit={form.onSubmit(onSubmit)}
-      >
-        <AppTextInput
-          label="Identificador"
-          {...form.getInputProps('product_id')}
-          readOnly
+      <form onSubmit={form.onSubmit(onSubmit)}>
+        <Stack spacing="md">
+          <AppTextInput
+            label="Identificador"
+            styles={appModalFieldStyles}
+            {...form.getInputProps('product_id')}
+            readOnly
+          />
+          <AppTextInput
+            label="Nome do produto"
+            withAsterisk
+            styles={appModalFieldStyles}
+            {...form.getInputProps('product_name')}
+          />
+          <CurrencyNumberInput
+            label="Valor do produto"
+            icon={<RealIcon />}
+            withAsterisk
+            styles={appModalFieldStyles}
+            {...form.getInputProps('product_price')}
+          />
+        </Stack>
+        <ModalFooterActions
+          onCancel={closeModal}
+          confirmLabel="Salvar"
+          cancelLabel="Voltar"
+          confirmLoading={submitting}
         />
-
-        <Space mt="md" />
-        <AppTextInput
-          label="Nome do produto"
-          withAsterisk
-          {...form.getInputProps('product_name')}
-        />
-        <Space mt="md" />
-
-        <CurrencyNumberInput
-          label="Valor do produto"
-          icon={<RealIcon />}
-          withAsterisk
-          {...form.getInputProps('product_price')}
-        />
-        <Group mt="md">
-          <Button fullWidth type="submit" loading={submitting}>Salvar</Button>
-        </Group>
       </form>
-    </Modal>
+    </AppModal>
   )
 }
 
