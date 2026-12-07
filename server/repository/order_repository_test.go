@@ -32,7 +32,7 @@ func TestOrderRepository_CreateOrderWithLines(t *testing.T) {
 			{ProductID: p.ID, ProductQuantity: 3},
 		}
 		r := NewOrderRepository(db)
-		require.NoError(t, r.CreateOrderWithLines(&order, lines, nil))
+		require.NoError(t, r.CreateOrderWithLines(&order, lines, nil, nil))
 		var ops []models.OrderProduct
 		require.NoError(t, db.Where("order_id = ?", order.ID).Find(&ops).Error)
 		require.Len(t, ops, 1)

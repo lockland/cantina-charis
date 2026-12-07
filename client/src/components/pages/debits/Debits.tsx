@@ -24,7 +24,7 @@ function Debits() {
 
   const updateRow = (debitData: DebitType) => {
     const row = Debit.buildFromData(debitData)
-    if (row.total <= 0) {
+    if (row.total <= 0 && row.credit <= 0) {
       setDebits((current) => current.filter((debit) => debit.customer.id !== row.customer.id))
       return
     }
@@ -34,7 +34,7 @@ function Debits() {
   }
 
   if (debits.length === 0) {
-    return <Text size="md">Ninguém com débito em aberto.</Text>
+    return <Text size="md">Ninguém com débito em aberto nem crédito disponível.</Text>
   }
 
   return (
@@ -55,7 +55,7 @@ function Debits() {
                   {debit.credit > 0 ? <CreditBalanceBadge amount={debit.credit} /> : null}
                 </Group>
                 <Text size="md" fw={700} sx={{ marginRight: "3.25rem" }}>
-                  TOTAL: {debit.getFormattedTotal()}
+                  {debit.total > 0 ? `TOTAL: ${debit.getFormattedTotal()}` : "Sem débito em aberto"}
                 </Text>
               </Flex>
             </Accordion.Control>
@@ -86,16 +86,20 @@ function Debits() {
           </Box>
           <Accordion.Panel>
             <Stack spacing="sm">
-              {debit.orders.map((order: DebitOrderType, index: number) => (
-                <Box key={`${order.event_name}-${order.order_date}-${index}`}>
-                  <Divider mb="sm" color="rgba(240, 248, 255, 0.2)" />
-                  <Text size="md"><b>Evento: </b>{order.event_name}</Text>
-                  <Text size="md"><b>Data: </b>{order.getFormattedCreatedAt()}</Text>
-                  <Text size="md"><b>Total: </b>{order.getFormattedOrderAmount()}</Text>
-                  <Text size="md"><b>Valor pago: </b>{order.getFormattedPaidValue()}</Text>
-                  <Text size="md"><b>Valor remanescente: </b>{order.getFormattedDebitValue()}</Text>
-                </Box>
-              ))}
+              {debit.orders.length === 0 ? (
+                <Text size="md">Nenhum pedido em aberto.</Text>
+              ) : (
+                debit.orders.map((order: DebitOrderType, index: number) => (
+                  <Box key={`${order.event_name}-${order.order_date}-${index}`}>
+                    <Divider mb="sm" color="rgba(240, 248, 255, 0.2)" />
+                    <Text size="md"><b>Evento: </b>{order.event_name}</Text>
+                    <Text size="md"><b>Data: </b>{order.getFormattedCreatedAt()}</Text>
+                    <Text size="md"><b>Total: </b>{order.getFormattedOrderAmount()}</Text>
+                    <Text size="md"><b>Valor pago: </b>{order.getFormattedPaidValue()}</Text>
+                    <Text size="md"><b>Valor remanescente: </b>{order.getFormattedDebitValue()}</Text>
+                  </Box>
+                ))
+              )}
             </Stack>
           </Accordion.Panel>
         </Accordion.Item>
@@ -195,6 +199,12 @@ function DebitSettleMenu({
 
   const pay = typeof payAmount === "number" ? payAmount : Number.NaN
   const credit = typeof creditAmount === "number" ? creditAmount : Number.NaN
+  const canPayDebit = debit.total > 0
+  const canUseCredit = debit.total > 0 && debit.credit > 0
+
+  if (!canPayDebit && !canUseCredit) {
+    return null
+  }
 
   return (
     <>
@@ -217,10 +227,12 @@ function DebitSettleMenu({
           </ActionIcon>
         </Menu.Target>
         <Menu.Dropdown>
-          <Menu.Item onClick={(event) => runAfterMenuCloses(openPay, event)}>
-            Quitar débito
-          </Menu.Item>
-          {debit.credit > 0 ? (
+          {canPayDebit ? (
+            <Menu.Item onClick={(event) => runAfterMenuCloses(openPay, event)}>
+              Quitar débito
+            </Menu.Item>
+          ) : null}
+          {canUseCredit ? (
             <Menu.Item onClick={(event) => runAfterMenuCloses(openCredit, event)}>
               Quitar com crédito
             </Menu.Item>

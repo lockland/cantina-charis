@@ -76,16 +76,30 @@ func (r *CreditRepository) UpdateOrderPaidValueTx(tx *gorm.DB, orderID int, paid
 	return tx.Model(&models.Order{ID: orderID}).Update("paid_value", paidValue).Error
 }
 
+const creditBalanceSumSQL = `COALESCE(SUM(CASE direction
+		WHEN 'grant' THEN ABS(CAST(amount AS REAL))
+		WHEN 'use' THEN -ABS(CAST(amount AS REAL))
+		ELSE 0 END), 0)`
+
 const unusedBalancesSQL = `
 SELECT
 	customer_id,
-	COALESCE(SUM(CASE direction
-		WHEN 'grant' THEN ABS(CAST(amount AS REAL))
-		WHEN 'use' THEN -ABS(CAST(amount AS REAL))
-		ELSE 0 END), 0) AS balance
+	` + creditBalanceSumSQL + ` AS balance
 FROM customer_credit_movements
 WHERE customer_id IN ?
 GROUP BY customer_id
+`
+
+const customerIDsWithPositiveBalanceSQL = `
+SELECT customer_id
+FROM (
+	SELECT
+		customer_id,
+		` + creditBalanceSumSQL + ` AS balance
+	FROM customer_credit_movements
+	GROUP BY customer_id
+) AS balances
+WHERE CAST(balance AS REAL) > 0
 `
 
 type customerUnusedBalanceRow struct {
@@ -134,6 +148,13 @@ func (r *CreditRepository) UnusedBalanceByName(name string) (decimal.Decimal, er
 		return decimal.Zero, err
 	}
 	return r.UnusedBalance(customer.ID)
+}
+
+// ListCustomerIDsWithPositiveUnusedBalance returns customers who still have credit to spend.
+func (r *CreditRepository) ListCustomerIDsWithPositiveUnusedBalance() ([]int, error) {
+	var ids []int
+	err := r.db.Raw(customerIDsWithPositiveBalanceSQL).Scan(&ids).Error
+	return ids, err
 }
 
 // ListCustomerIDsWithGrant returns customers who received at least one credit.

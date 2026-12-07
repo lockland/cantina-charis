@@ -76,6 +76,33 @@ func mapCreditCustomerErr(err error) error {
 	return err
 }
 
+// ApplyUnusedCreditToOrderTx raises paid_value using the customer's unused credit, up to what the order still owes.
+func (s *CreditService) ApplyUnusedCreditToOrderTx(tx *gorm.DB, customerID int, order *models.Order) (decimal.Decimal, error) {
+	residual := order.OrderAmount.Sub(order.PaidValue)
+	if !residual.GreaterThan(decimal.Zero) {
+		return decimal.Zero, nil
+	}
+	movements, err := s.ListMovementsByCustomerTx(tx, customerID)
+	if err != nil {
+		return decimal.Zero, err
+	}
+	available := movements.UnusedBalance()
+	if !available.GreaterThan(decimal.Zero) {
+		return decimal.Zero, nil
+	}
+	toApply := available
+	if toApply.GreaterThan(residual) {
+		toApply = residual
+	}
+	orders := models.Orders{*order}
+	applied, err := s.persistCreditUseTx(tx, customerID, orders, toApply)
+	if err != nil {
+		return decimal.Zero, err
+	}
+	*order = orders[0]
+	return applied, nil
+}
+
 func (s *CreditService) useCustomerCreditTx(tx *gorm.DB, customerID int, amount decimal.Decimal) (decimal.Decimal, error) {
 	customer, err := s.FindCustomerWithOpenOrdersTx(tx, customerID)
 	if err != nil {

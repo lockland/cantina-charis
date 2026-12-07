@@ -127,7 +127,8 @@ func setupApiRoutes(app *fiber.App) {
 	eventRepo := repository.NewEventRepository(db)
 	eventSvc := service.NewEventService(eventRepo)
 	creditRepo := repository.NewCreditRepository(db)
-	orderController := controllers.NewOrderController(service.NewOrderService(orderRepo, eventRepo, creditRepo))
+	creditSvc := service.NewCreditService(creditRepo)
+	orderController := controllers.NewOrderController(service.NewOrderService(orderRepo, eventRepo, creditSvc))
 	api.Post("/orders", orderController.CreateOrder)
 	api.Get("/orders", orderController.GetOrders)
 	api.Get("/orders/active", orderController.GetActiveOrders)
@@ -165,7 +166,6 @@ func setupApiRoutes(app *fiber.App) {
 	api.Get("/customers", customerController.GetCustomers)
 
 	debitRepo := repository.NewDebitRepository(db)
-	creditSvc := service.NewCreditService(creditRepo)
 	debitController := controllers.NewDebitController(service.NewDebitService(debitRepo), creditSvc)
 	api.Get("/debits", debitController.GetDebits)
 	api.Put("/debits/:customer_id/pay", debitController.PayDebits)

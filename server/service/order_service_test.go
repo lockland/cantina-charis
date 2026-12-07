@@ -19,7 +19,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		p := models.Product{Name: "P", Price: dec("1")}
 		require.NoError(t, db.Create(&p).Error)
 		repo := repository.NewOrderRepository(db)
-		svc := NewOrderService(repo, repository.NewEventRepository(db), repository.NewCreditRepository(db))
+		svc := NewOrderService(repo, repository.NewEventRepository(db), NewCreditService(repository.NewCreditRepository(db)))
 		order := models.Order{
 			EventID:     ev.ID,
 			OrderAmount: dec("10"),
@@ -42,7 +42,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		require.NoError(t, db.Model(&models.Event{}).Where("id = ?", ev.ID).Update("open", false).Error)
 		p := models.Product{Name: "P2", Price: dec("1")}
 		require.NoError(t, db.Create(&p).Error)
-		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), repository.NewCreditRepository(db))
+		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), NewCreditService(repository.NewCreditRepository(db)))
 		order := models.Order{
 			EventID:     ev.ID,
 			OrderAmount: dec("5"),
@@ -53,7 +53,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		assert.ErrorIs(t, err, ErrEventClosed)
 	})
 
-	t.Run("given unused credit when placing an order then the credit stays untouched", func(t *testing.T) {
+	t.Run("given unused credit when placing a fully paid order then the credit stays untouched", func(t *testing.T) {
 		db := testutil.OpenSQLite(t)
 		ev := models.Event{Name: "E", Open: true}
 		require.NoError(t, db.Create(&ev).Error)
@@ -67,7 +67,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		}).Error)
 		product := models.Product{Name: "P3", Price: dec("1")}
 		require.NoError(t, db.Create(&product).Error)
-		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), repository.NewCreditRepository(db))
+		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), NewCreditService(repository.NewCreditRepository(db)))
 		order := models.Order{
 			EventID:     ev.ID,
 			OrderAmount: dec("20"),
@@ -91,7 +91,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		require.NoError(t, db.Create(&ev).Error)
 		product := models.Product{Name: "P4", Price: dec("1")}
 		require.NoError(t, db.Create(&product).Error)
-		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), repository.NewCreditRepository(db))
+		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), NewCreditService(repository.NewCreditRepository(db)))
 		order := models.Order{
 			EventID:     ev.ID,
 			OrderAmount: dec("20"),
@@ -117,7 +117,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		assert.True(t, balance.Equal(dec("30")))
 	})
 
-	t.Run("given troco as credit on a paid order then credit settles half of a later open order", func(t *testing.T) {
+	t.Run("given troco as credit on a paid order then a later unpaid order auto uses available credit", func(t *testing.T) {
 		db := testutil.OpenSQLite(t)
 		ev := models.Event{Name: "Almoço", Open: true}
 		require.NoError(t, db.Create(&ev).Error)
@@ -125,8 +125,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		require.NoError(t, db.Create(&product).Error)
 		orderRepo := repository.NewOrderRepository(db)
 		creditRepo := repository.NewCreditRepository(db)
-		orderSvc := NewOrderService(orderRepo, repository.NewEventRepository(db), creditRepo)
-		creditSvc := NewCreditService(creditRepo)
+		orderSvc := NewOrderService(orderRepo, repository.NewEventRepository(db), NewCreditService(creditRepo))
 		lines := []models.OrderProduct{{ProductID: product.ID, ProductQuantity: 1}}
 
 		first := models.Order{
@@ -149,20 +148,16 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 			PaidValue:   dec("0"),
 		}
 		require.NoError(t, orderSvc.PlaceOrder("Douglas", &second, lines))
-
-		halfDebt := dec("40")
-		applied, err := creditSvc.UseCustomerCredit(second.CustomerID, halfDebt)
-		require.NoError(t, err)
-		assert.True(t, applied.Equal(halfDebt))
+		assert.True(t, second.PaidValue.Equal(dec("60")))
 
 		var openOrder models.Order
 		require.NoError(t, db.First(&openOrder, second.ID).Error)
-		assert.True(t, openOrder.PaidValue.Equal(halfDebt))
-		assert.True(t, openOrder.OrderAmount.Sub(openOrder.PaidValue).Equal(halfDebt))
+		assert.True(t, openOrder.PaidValue.Equal(dec("60")))
+		assert.True(t, openOrder.OrderAmount.Sub(openOrder.PaidValue).Equal(dec("20")))
 
 		balance, err = creditRepo.UnusedBalance(second.CustomerID)
 		require.NoError(t, err)
-		assert.True(t, balance.Equal(dec("20")))
+		assert.True(t, balance.Equal(dec("0")))
 
 		var grantCount, useCount int64
 		require.NoError(t, db.Model(&models.CustomerCreditMovement{}).
@@ -181,7 +176,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		require.NoError(t, db.Create(&ev).Error)
 		product := models.Product{Name: "P5", Price: dec("1")}
 		require.NoError(t, db.Create(&product).Error)
-		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), repository.NewCreditRepository(db))
+		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), NewCreditService(repository.NewCreditRepository(db)))
 		order := models.Order{
 			EventID:     ev.ID,
 			OrderAmount: dec("20"),
@@ -199,7 +194,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 func TestOrderService_PayOrderFull(t *testing.T) {
 	t.Run("given no order for id when paying full then record not found", func(t *testing.T) {
 		db := testutil.OpenSQLite(t)
-		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), repository.NewCreditRepository(db))
+		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), NewCreditService(repository.NewCreditRepository(db)))
 		_, err := svc.PayOrderFull(999)
 		assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 	})
@@ -217,7 +212,7 @@ func TestOrderService_PayOrderFull(t *testing.T) {
 			PaidValue:   dec("10"),
 		}
 		require.NoError(t, db.Create(&order).Error)
-		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), repository.NewCreditRepository(db))
+		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), NewCreditService(repository.NewCreditRepository(db)))
 		_, err := svc.PayOrderFull(order.ID)
 		assert.ErrorIs(t, err, ErrOrderAlreadyFullyPaid)
 	})
@@ -235,7 +230,7 @@ func TestOrderService_PayOrderFull(t *testing.T) {
 			PaidValue:   dec("3"),
 		}
 		require.NoError(t, db.Create(&order).Error)
-		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), repository.NewCreditRepository(db))
+		svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), NewCreditService(repository.NewCreditRepository(db)))
 		out, err := svc.PayOrderFull(order.ID)
 		require.NoError(t, err)
 		require.NotNil(t, out)
@@ -259,7 +254,7 @@ func TestOrderService_ListActiveOrdersForCashRegister(t *testing.T) {
 	require.NoError(t, db.Create(&active).Error)
 	require.NoError(t, db.Create(&other).Error)
 
-	svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), repository.NewCreditRepository(db))
+	svc := NewOrderService(repository.NewOrderRepository(db), repository.NewEventRepository(db), NewCreditService(repository.NewCreditRepository(db)))
 	got, err := svc.ListActiveOrdersForCashRegister(ev1.ID)
 	require.NoError(t, err)
 	assert.Len(t, got, 2)

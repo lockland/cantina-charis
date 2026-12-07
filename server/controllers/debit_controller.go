@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"errors"
+	"sort"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/lockland/cantina-charis/server/models"
@@ -30,6 +31,14 @@ func (c *DebitController) GetDebits(f fiber.Ctx) error {
 		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
 	}
 
+	if err := c.appendCustomersWithUnusedCredit(&customers); err != nil {
+		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
+	}
+
+	sort.Slice(customers, func(i, j int) bool {
+		return customers[i].Name < customers[j].Name
+	})
+
 	response := []fiber.Map{}
 	credits, err := c.creditByCustomer(customers)
 	if err != nil {
@@ -37,35 +46,69 @@ func (c *DebitController) GetDebits(f fiber.Ctx) error {
 	}
 
 	for _, customer := range customers {
-		orders := []fiber.Map{}
-		for _, order := range customer.Orders {
-			orderDate := order.CreatedAt
-
-			if order.CreatedAt.Before(order.Event.CreatedAt) {
-				orderDate = order.Event.CreatedAt
-			}
-
-			orders = append(orders, fiber.Map{
-				"order_id":     order.ID,
-				"event_name":   order.Event.Name,
-				"order_date":   orderDate,
-				"order_amount": order.OrderAmount,
-				"paid_value":   order.PaidValue,
-			})
-		}
-
-		response = append(response, fiber.Map{
-			"customer": fiber.Map{
-				"id":   customer.ID,
-				"name": customer.Name,
-			},
-			"total":  customer.Orders.ResidualValue(),
-			"credit": credits[customer.ID],
-			"orders": orders,
-		})
+		response = append(response, c.buildDebitRow(customer, credits[customer.ID]))
 	}
 
 	return f.JSON(response)
+}
+
+func (c *DebitController) appendCustomersWithUnusedCredit(customers *[]models.Customer) error {
+	if c.credits == nil {
+		return nil
+	}
+	alreadyListed := make(map[int]struct{}, len(*customers))
+	for _, customer := range *customers {
+		alreadyListed[customer.ID] = struct{}{}
+	}
+	creditCustomerIDs, err := c.credits.ListCustomerIDsWithPositiveUnusedBalance()
+	if err != nil {
+		return err
+	}
+	extraIDs := make([]int, 0, len(creditCustomerIDs))
+	for _, customerID := range creditCustomerIDs {
+		if _, ok := alreadyListed[customerID]; ok {
+			continue
+		}
+		extraIDs = append(extraIDs, customerID)
+	}
+	if len(extraIDs) == 0 {
+		return nil
+	}
+	extras, err := c.credits.ListCustomersByIDs(extraIDs)
+	if err != nil {
+		return err
+	}
+	*customers = append(*customers, extras...)
+	return nil
+}
+
+func (c *DebitController) buildDebitRow(customer models.Customer, credit decimal.Decimal) fiber.Map {
+	orders := []fiber.Map{}
+	for _, order := range customer.Orders {
+		orderDate := order.CreatedAt
+
+		if order.CreatedAt.Before(order.Event.CreatedAt) {
+			orderDate = order.Event.CreatedAt
+		}
+
+		orders = append(orders, fiber.Map{
+			"order_id":     order.ID,
+			"event_name":   order.Event.Name,
+			"order_date":   orderDate,
+			"order_amount": order.OrderAmount,
+			"paid_value":   order.PaidValue,
+		})
+	}
+
+	return fiber.Map{
+		"customer": fiber.Map{
+			"id":   customer.ID,
+			"name": customer.Name,
+		},
+		"total":  customer.Orders.ResidualValue(),
+		"credit": credit,
+		"orders": orders,
+	}
 }
 
 func (c *DebitController) creditByCustomer(customers []models.Customer) (map[int]decimal.Decimal, error) {
@@ -106,23 +149,6 @@ func (c *DebitController) PayDebits(f fiber.Ctx) error {
 		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
 	}
 
-	orders := []fiber.Map{}
-	for _, order := range customer.Orders {
-		orderDate := order.CreatedAt
-
-		if order.CreatedAt.Before(order.Event.CreatedAt) {
-			orderDate = order.Event.CreatedAt
-		}
-
-		orders = append(orders, fiber.Map{
-			"order_id":     order.ID,
-			"event_name":   order.Event.Name,
-			"order_date":   orderDate,
-			"order_amount": order.OrderAmount,
-			"paid_value":   order.PaidValue,
-		})
-	}
-
 	credit := decimal.Zero
 	if c.credits != nil {
 		balances, balanceErr := c.credits.UnusedBalances([]int{customer.ID})
@@ -132,15 +158,5 @@ func (c *DebitController) PayDebits(f fiber.Ctx) error {
 		credit = balances[customer.ID]
 	}
 
-	response := fiber.Map{
-		"customer": fiber.Map{
-			"id":   customer.ID,
-			"name": customer.Name,
-		},
-		"total":  customer.Orders.ResidualValue(),
-		"credit": credit,
-		"orders": orders,
-	}
-
-	return f.JSON(response)
+	return f.JSON(c.buildDebitRow(*customer, credit))
 }

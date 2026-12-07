@@ -23,9 +23,18 @@ func (r *OrderRepository) FirstOrCreateCustomerByName(name string, customer *mod
 	return r.db.Where(models.Customer{Name: name}).FirstOrCreate(customer).Error
 }
 
+// OrderCreateHook runs inside the create-order transaction after the order row exists.
+type OrderCreateHook func(tx *gorm.DB, order *models.Order) error
+
 // CreateOrderWithLines saves the order and merged line items in one transaction, then reloads associations.
-// creditMovement, when set, is stored with this order. It is either credit used on the order or change left as credit.
-func (r *OrderRepository) CreateOrderWithLines(order *models.Order, lines []models.OrderProduct, creditMovement *models.CustomerCreditMovement) error {
+// grantFromChange, when set, records troco left as credit on this order.
+// afterSave may apply credit or other side effects that update the order before the grant is stored.
+func (r *OrderRepository) CreateOrderWithLines(
+	order *models.Order,
+	lines []models.OrderProduct,
+	grantFromChange *models.CustomerCreditMovement,
+	afterSave OrderCreateHook,
+) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(order).Error; err != nil {
 			return err
@@ -34,14 +43,26 @@ func (r *OrderRepository) CreateOrderWithLines(order *models.Order, lines []mode
 		if err := tx.Save(&items).Error; err != nil {
 			return err
 		}
-		if err := saveCreditMovementTx(tx, order, creditMovement); err != nil {
+		if afterSave != nil {
+			if err := afterSave(tx, order); err != nil {
+				return err
+			}
+			if err := tx.Save(order).Error; err != nil {
+				return err
+			}
+		}
+		if err := saveCreditMovementTx(tx, order, grantFromChange); err != nil {
 			return err
 		}
-		return tx.
-			Preload("OrderProduct.Product").
-			Preload(clause.Associations).
-			Find(order).Error
+		return reloadOrderTx(tx, order)
 	})
+}
+
+func reloadOrderTx(tx *gorm.DB, order *models.Order) error {
+	return tx.
+		Preload("OrderProduct.Product").
+		Preload(clause.Associations).
+		Find(order).Error
 }
 
 func saveCreditMovementTx(tx *gorm.DB, order *models.Order, creditMovement *models.CustomerCreditMovement) error {

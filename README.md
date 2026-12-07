@@ -53,7 +53,7 @@ O `viewer` vê só **Pedidos**. Qualquer outro endereço da interface volta para
 
 Enquanto não há evento aberto, a tela pede o nome do evento, com pelo menos três caracteres, e o valor em dinheiro com que o caixa abre. **Abrir caixa** começa o expediente.
 
-Com o caixa aberto, um lado lista os pedidos daquele evento e o outro é o lançamento. O lançamento escolhe o cliente, o produto e a quantidade. O resumo mostra total, valor pago e troco. **Registrar Pedido** abre um passo curto: **Levar**, **Troco vira crédito** (só se houver troco), observação opcional e **Registrar**. O pedido não usa o crédito que o cliente já tem; só o troco marcado vira saldo novo.
+Com o caixa aberto, um lado lista os pedidos daquele evento e o outro é o lançamento. O lançamento escolhe o cliente, o produto e a quantidade. O resumo mostra total, valor pago e troco. **Registrar Pedido** abre um passo curto: **Levar**, **Troco vira crédito** (só se houver troco), observação opcional e **Registrar**. O que o caixa não recebeu em dinheiro é coberto pelo saldo de crédito do cliente, até o total do pedido. Só o troco marcado vira saldo novo.
 
 **Registrar despesa** lança uma saída do caixa: a descrição, escolhida entre as que já existem ou criada na hora, e o valor. A despesa fica ligada ao evento aberto.
 
@@ -73,9 +73,9 @@ A tela lista os produtos com nome e preço. Dá para incluir um produto, editar 
 
 ### Em Aberto
 
-A tela lista quem ainda deve. **TOTAL** é o que falta. Quem tem saldo de crédito mostra a etiqueta **Crédito** com o valor ao lado do nome. No menu **⋯** de cada linha, **Quitar débito** ou **Quitar com crédito** abrem um modal para informar o valor (só a segunda opção aparece com saldo). O abatimento segue do pedido mais antigo para o mais novo.
+A tela lista quem ainda deve e também quem tem crédito disponível sem pedido em aberto. **TOTAL** é o que falta; quem só tem saldo mostra **Sem débito em aberto** e a etiqueta **Crédito** ao lado do nome. No menu **⋯** de cada linha com débito, **Quitar débito** ou **Quitar com crédito** abrem um modal para informar o valor (só a segunda aparece quando há saldo e débito). O abatimento segue do pedido mais antigo para o mais novo.
 
-Saldo novo só entra pelo caixa, com **Troco vira crédito** na confirmação do pedido. O pedido no caixa não gasta crédito que o cliente já tem. Troco marcado vira crédito (movimento negativo no banco, saldo positivo na tela).
+Saldo novo só entra pelo caixa, com **Troco vira crédito** na confirmação do pedido. No lançamento, o crédito existente abate o que falta pagar em dinheiro, na hora. Troco marcado vira crédito (movimento negativo no banco, saldo positivo na tela).
 
 O sumário de eventos ganha a coluna **Créditos recebidos**, a soma do troco guardado como crédito naquele evento. O total bruto e o total líquido continuam sendo a venda menos a despesa.
 
@@ -97,11 +97,11 @@ O débito de um cliente é a soma do que ainda falta em cada pedido: total do pe
 
 Há quatro formas de pagar:
 
-- No caixa, o **Valor pago** pode ser menor que o total. O restante fica em aberto.
+- No caixa, o **Valor pago** pode ser menor que o total. O restante é abatido pelo crédito do cliente na hora; o que ainda sobrar fica em aberto.
 - **Pagar** em um pedido quita esse pedido inteiro. Um pedido já quitado não é pago de novo.
 - **Quitar débito** reparte um valor entre os pedidos em aberto do cliente, do mais antigo para o mais novo.
-- No caixa, **Troco vira crédito** no passo de confirmação guarda o troco. O pedido não gasta saldo que o cliente já tem.
-- **Quitar com crédito** / **Usar crédito** abatem saldo nos pedidos em aberto, do mais antigo para o mais novo, só quando alguém confirma o valor.
+- No caixa, **Troco vira crédito** no passo de confirmação guarda o troco.
+- **Quitar com crédito** / **Usar crédito** em Em Aberto abatem saldo nos pedidos em aberto quando alguém confirma o valor manualmente.
 
 A comanda impressa no caixa sai pela impressão do navegador. A impressão automática é outro recurso: um sistema de fora envia o texto pronto para a máquina local, sem abrir a caixa de diálogo. O gestor de pedidos web do iFood é o caso principal. O navegador dele é aceito a partir de `https://gestordepedidos.ifood.com.br` e de `https://gestordepedidos-homologation.ifood.com.br`. Na mesma máquina, também valem `localhost` e `127.0.0.1` nas portas `4200`, `8080` e `5173`.
 
