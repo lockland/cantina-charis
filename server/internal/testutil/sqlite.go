@@ -27,6 +27,7 @@ func OpenSQLite(t *testing.T) *gorm.DB {
 		&models.Product{},
 		&models.Order{},
 		&models.OrderProduct{},
+		&models.CustomerCreditMovement{},
 	))
 	return db
 }

@@ -10,15 +10,16 @@ import (
 
 // EventSummaryRow is one row from the event financial summaries report.
 type EventSummaryRow struct {
-	Id          int             `json:"event_id"`
-	Name        string          `json:"event_name"`
-	CreatedAt   time.Time       `json:"created_at"`
-	OpenAmount  decimal.Decimal `json:"open_amount"`
-	Incoming    decimal.Decimal `json:"incoming"`
-	Outgoing    decimal.Decimal `json:"outgoing"`
-	Debits      decimal.Decimal `json:"debits"`
-	Balance     decimal.Decimal `json:"balance"`
-	LiquidFunds decimal.Decimal `json:"liquid_funds"`
+	Id              int             `json:"event_id"`
+	Name            string          `json:"event_name"`
+	CreatedAt       time.Time       `json:"created_at"`
+	OpenAmount      decimal.Decimal `json:"open_amount"`
+	Incoming        decimal.Decimal `json:"incoming"`
+	Outgoing        decimal.Decimal `json:"outgoing"`
+	Debits          decimal.Decimal `json:"debits"`
+	CreditsReceived decimal.Decimal `json:"credits_received"`
+	Balance         decimal.Decimal `json:"balance"`
+	LiquidFunds     decimal.Decimal `json:"liquid_funds"`
 }
 
 // BalanceDayRow is one row from the balance-by-day report.
@@ -56,6 +57,7 @@ select
 	incoming,
 	outgoing,
 	debits,
+	coalesce(credits.credits_received, 0) as credits_received,
 	0 as balance,
 	0 as liquid_funds
 from
@@ -92,6 +94,18 @@ from
 				event_id
 		) as debits
 			on debits.event_id = events.id
+	left join (
+		select
+			sum(CAST(amount AS REAL)) as credits_received,
+			event_id
+		from
+			customer_credit_movements
+		where
+			direction = 'grant'
+		group by
+			event_id
+	) as credits
+		on credits.event_id = events.id
 order by created_at desc;
 `
 

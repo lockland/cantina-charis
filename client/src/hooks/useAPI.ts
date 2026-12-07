@@ -126,6 +126,18 @@ export function payDebits(customerId: number, paidValue: number) {
   return fetcherJson('PUT', `/api/debits/${customerId}/pay`, { paid_value: paidValue })
 }
 
+export function getCredits() {
+  return fetcher("/api/credits")
+}
+
+export function grantCustomerCredit(customerId: number, amount: number) {
+  return fetcherJson('POST', '/api/credits', { customer_id: customerId, amount })
+}
+
+export function applyCustomerCredit(customerId: number, amount: number) {
+  return fetcherJson('POST', `/api/credits/${customerId}/use`, { amount })
+}
+
 export function payOrder(orderId: number) {
   return fetcher(`/api/orders/${orderId}/pay`, {
     method: "PUT",

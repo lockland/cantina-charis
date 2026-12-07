@@ -30,6 +30,7 @@ func Connect(url string) {
 		new(models.Product),
 		new(models.Order),
 		new(models.OrderProduct),
+		new(models.CustomerCreditMovement),
 	)
 
 	migrateDropCustomerDebitColumn(Conn)

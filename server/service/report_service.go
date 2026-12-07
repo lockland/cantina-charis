@@ -24,6 +24,8 @@ func (s *ReportService) ListEventSummariesWithBalances() ([]repository.EventSumm
 		return nil, err
 	}
 	for i := range result {
+		// CreditsReceived is cash taken before the sale. Balance and LiquidFunds stay
+		// sales minus expenses, so that money is not counted again when the order exists.
 		result[i].Balance = result[i].OpenAmount.Add(result[i].Incoming).Sub(result[i].Outgoing)
 		result[i].LiquidFunds = result[i].Incoming.Sub(result[i].Outgoing)
 	}

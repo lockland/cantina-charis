@@ -28,6 +28,7 @@ export default function ReportSummariesTab({ summaryRows }: ReportSummariesTabPr
             <th>ENTRADAS</th>
             <th>DESPESAS</th>
             <th>EM ABERTO</th>
+            <th>CRÉDITOS RECEBIDOS</th>
             <th>TOTAL BRUTO</th>
             <th>TOTAL LÍQUIDO</th>
           </tr>
@@ -41,6 +42,7 @@ export default function ReportSummariesTab({ summaryRows }: ReportSummariesTabPr
               <td>{event.getFormattedIncoming()}</td>
               <td>{event.getFormattedOutgoing()}</td>
               <td>{event.getFormattedDebits()}</td>
+              <td>{event.getFormattedCreditsReceived()}</td>
               <td>{event.getFormattedBalance()}</td>
               <td>{event.getFormattedLiquidFunds()}</td>
             </tr>

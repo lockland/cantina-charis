@@ -43,7 +43,7 @@ O script cria o ambiente, instala o que o painel precisa, grava o serviço `cant
 
 O navegador abre o diálogo nativo de login. Existem dois usuários, `admin` e `viewer`. A sessão dura 24 horas.
 
-O `admin` vê o menu inteiro: Caixa, Pedidos, Produtos, Em Aberto e Relatórios. Com um caixa aberto, a barra também mostra **Fechar caixa**.
+O `admin` vê o menu inteiro: Caixa, Pedidos, Produtos, Em Aberto, Crédito e Relatórios. Com um caixa aberto, a barra também mostra **Fechar caixa**.
 
 O `viewer` vê só **Pedidos**. Qualquer outro endereço da interface volta para essa tela. Ele consulta os eventos e a fila, ouve os pedidos novos e marca um pedido como pronto.
 
@@ -75,6 +75,18 @@ A tela lista os produtos com nome e preço. Dá para incluir um produto, editar 
 
 A tela lista quem ainda deve. Cada cliente abre um bloco com o total e, pedido por pedido, o evento, a data, o total, o que já foi pago e o que resta. **Quitar débito** pergunta o valor do abatimento. O valor percorre os pedidos daquele cliente, do mais antigo para o mais novo, e completa um antes de passar ao seguinte. Quando o total chega a zero, o cliente sai da lista.
 
+### Crédito
+
+A tela mostra o adiantamento de quem já recebeu crédito. O saldo é a soma do que foi lançado menos o que já foi usado em pedidos. Ele não fica gravado na ficha do cliente. Um cliente pode aparecer nas três situações ao mesmo tempo.
+
+- **Sem consumo** mostra o nome e o saldo que ainda não foi para nenhum pedido.
+- **Consumiu e já pagou** mostra o pedido quitado em que parte do pagamento saiu do crédito: cliente, evento, total e quanto saiu do crédito.
+- **Consumiu e não pagou** mostra quem já recebeu crédito e ainda tem pedido em aberto, com o saldo que ainda pode ser usado e o que falta em cada pedido. **Usar crédito** pergunta o valor e percorre esses pedidos, do mais antigo para o mais novo. Quando o pedido chega a zero, ele passa para **Consumiu e já pagou**. O que sobra continua em **Sem consumo**.
+
+**Lançar crédito** pede um cliente já cadastrado e o valor. Só funciona com o caixa aberto. Sem caixa aberto, o botão fica desligado e a tela pede para abrir o caixa. O valor entra no caixa daquele evento e ainda não é venda. O lançamento de pedido no caixa não usa esse saldo sozinho.
+
+O sumário de eventos ganha a coluna **Créditos recebidos**, a soma do que foi lançado naquele evento. O total bruto e o total líquido continuam sendo a venda menos a despesa.
+
 ### Relatórios
 
 A página inicial oferece cinco consultas:
@@ -91,11 +103,12 @@ Essas consultas leem o movimento pela própria aplicação. O painel Streamlit, 
 
 O débito de um cliente é a soma do que ainda falta em cada pedido: total do pedido menos o que já foi pago. Ele é calculado na hora, a partir dos pedidos.
 
-Há três formas de pagar:
+Há quatro formas de pagar:
 
 - No caixa, o **Valor pago** pode ser menor que o total. O restante fica em aberto.
 - **Pagar** em um pedido quita esse pedido inteiro. Um pedido já quitado não é pago de novo.
 - **Quitar débito** reparte um valor entre os pedidos em aberto do cliente, do mais antigo para o mais novo.
+- **Usar crédito** abate o adiantamento do cliente nos pedidos em aberto, do mais antigo para o mais novo. O que passa do que ainda falta permanece como saldo.
 
 A comanda impressa no caixa sai pela impressão do navegador. A impressão automática é outro recurso: um sistema de fora envia o texto pronto para a máquina local, sem abrir a caixa de diálogo. O gestor de pedidos web do iFood é o caso principal. O navegador dele é aceito a partir de `https://gestordepedidos.ifood.com.br` e de `https://gestordepedidos-homologation.ifood.com.br`. Na mesma máquina, também valem `localhost` e `127.0.0.1` nas portas `4200`, `8080` e `5173`.
 
@@ -149,6 +162,9 @@ Todas as rotas abaixo, salvo as de impressão, ficam em `http://localhost:8080` 
 - `GET /api/outgoings` lista as descrições já usadas.
 - `GET /api/debits` lista quem tem saldo, com o total e os pedidos em aberto.
 - `PUT /api/debits/:customer_id/pay` abate um valor. O corpo é `{ "paid_value": 10.00 }`. Um valor negativo é recusado. Um valor positivo para quem não deve também é recusado.
+- `GET /api/credits` lista as três situações de quem já recebeu crédito: `unused`, `consumed_paid` e `consumed_unpaid`.
+- `POST /api/credits` lança crédito no caixa aberto. O corpo é `{ "customer_id": 1, "amount": 10.00 }`. Sem caixa aberto, ou com valor menor ou igual a zero, a chamada é recusada.
+- `POST /api/credits/:customer_id/use` usa o saldo nos pedidos em aberto. O corpo é `{ "amount": 10.00 }`. Um valor maior que o saldo é recusado. Sem pedido em aberto, também.
 
 ### Relatórios
 
