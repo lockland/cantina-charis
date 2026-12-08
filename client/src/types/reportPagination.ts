@@ -18,7 +18,8 @@ export interface SoldProductsReportPage extends PaginatedReport<unknown> {
 }
 
 export const DEFAULT_REPORT_PAGE_SIZE = 10
-export const REPORT_PAGE_SIZE_OPTIONS = ["10", "25", "50"]
+export const MAX_REPORT_PAGE_SIZE = 100
+export const REPORT_PAGE_SIZE_OPTIONS = ["10", "25", "50", "100"]
 
 export function buildReportPageQuery(page: number, pageSize: number): string {
   const query = new URLSearchParams({
