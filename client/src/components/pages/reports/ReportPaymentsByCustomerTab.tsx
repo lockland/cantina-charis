@@ -6,6 +6,7 @@ import ReportTablePagination from "./ReportTablePagination"
 
 interface ReportConsumptionByCustomerTabProps {
   customerNames: CustomerNamesOptionType[]
+  selectedCustomerId: string | null
   consumptionByCustomer: CustomerConsumption[]
   totalCount: number
   page: number
@@ -17,6 +18,7 @@ interface ReportConsumptionByCustomerTabProps {
 
 export default function ReportConsumptionByCustomerTab({
   customerNames,
+  selectedCustomerId,
   consumptionByCustomer,
   totalCount,
   page,
@@ -39,6 +41,7 @@ export default function ReportConsumptionByCustomerTab({
         label="Selecione o cliente"
         placeholder="Digite o nome do cliente"
         withAsterisk
+        value={selectedCustomerId}
         onChange={onCustomerChange}
       />
       <Space mt="xl" />

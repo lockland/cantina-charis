@@ -68,9 +68,10 @@ export default function ReportConsumptionByCustomerPage() {
   const loading = loadingCustomers || loadingConsumption
 
   return (
-    <ReportPageFrame loading={loading} error={error}>
+    <ReportPageFrame loading={loading} error={error} keepContent>
       <ReportConsumptionByCustomerTab
         customerNames={customerNames}
+        selectedCustomerId={selectedCustomerId}
         consumptionByCustomer={consumptionByCustomer}
         totalCount={totalCount}
         page={page}

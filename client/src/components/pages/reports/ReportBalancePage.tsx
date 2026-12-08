@@ -46,7 +46,7 @@ export default function ReportBalancePage() {
   }
 
   return (
-    <ReportPageFrame loading={loading} error={error}>
+    <ReportPageFrame loading={loading} error={error} keepContent>
       <ReportBalanceTab
         balance={balance}
         totalCount={totalCount}

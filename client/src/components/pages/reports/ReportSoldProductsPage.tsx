@@ -73,9 +73,10 @@ export default function ReportSoldProductsPage() {
   const loading = loadingEvents || loadingProducts
 
   return (
-    <ReportPageFrame loading={loading} error={error}>
+    <ReportPageFrame loading={loading} error={error} keepContent>
       <ReportSoldProductsTab
         eventOptions={eventOptions}
+        selectedEventId={selectedEventId}
         soldProductsRows={soldProductsRows}
         soldProductsTotal={soldProductsTotal}
         totalCount={totalCount}

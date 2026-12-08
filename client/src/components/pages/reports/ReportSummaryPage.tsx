@@ -45,7 +45,7 @@ export default function ReportSummaryPage() {
   }
 
   return (
-    <ReportPageFrame loading={loading} error={error}>
+    <ReportPageFrame loading={loading} error={error} keepContent>
       <ReportSummariesTab
         summaryRows={summaryRows}
         totalLiquidFundsLabel={totalLiquidFundsLabel}
