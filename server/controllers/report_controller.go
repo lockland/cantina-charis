@@ -16,7 +16,7 @@ func NewReportController(reports *service.ReportService) ReportController {
 }
 
 func (c *ReportController) GetSummaries(f fiber.Ctx) error {
-	result, err := c.reports.ListEventSummariesWithBalances()
+	result, err := c.reports.ListEventSummariesPage(reportPageParams(f))
 	if err != nil {
 		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
 	}
@@ -32,7 +32,8 @@ func (c *ReportController) GetBalance(f fiber.Ctx) error {
 
 	currentTime := time.Now()
 	daysAgo := currentTime.Add(time.Hour * -1 * 24 * time.Duration(lastDays))
-	result, err := c.reports.ListBalanceSinceDay(daysAgo.Format("2006-01-02"))
+	fromDate := daysAgo.Format("2006-01-02")
+	result, err := c.reports.ListBalanceSinceDayPage(fromDate, reportPageParams(f))
 	if err != nil {
 		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
 	}
@@ -46,7 +47,7 @@ func (c *ReportController) GetConsumption(f fiber.Ctx) error {
 		return f.Status(401).SendString("Invalid id")
 	}
 
-	result, err := c.reports.ListConsumptionByCustomer(customerID)
+	result, err := c.reports.ListConsumptionByCustomerPage(customerID, reportPageParams(f))
 	if err != nil {
 		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
 	}
@@ -71,9 +72,21 @@ func (c *ReportController) GetOutgoingsByDateRange(f fiber.Ctx) error {
 	}
 	toEnd := to.Add(24 * time.Hour)
 
-	rows, err := c.reports.OutgoingReportRowsInRange(from, toEnd)
+	page, err := c.reports.OutgoingReportRowsInRangePage(from, toEnd, reportPageParams(f))
 	if err != nil {
 		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
 	}
-	return f.JSON(rows)
+	return f.JSON(page)
+}
+
+func (c *ReportController) GetSoldProductsByEvent(f fiber.Ctx) error {
+	eventID := fiber.Params[int](f, "event_id")
+	if eventID <= 0 {
+		return f.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "event_id inválido"})
+	}
+	page, err := c.reports.ListSoldProductsByEventPage(eventID, reportPageParams(f))
+	if err != nil {
+		return f.Status(fiber.StatusInternalServerError).SendString(err.Error())
+	}
+	return f.JSON(page)
 }

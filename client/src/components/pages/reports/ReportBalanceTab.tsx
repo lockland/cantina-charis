@@ -1,11 +1,24 @@
 import { Center, Table, Title, useMantineTheme } from "@mantine/core"
 import DailyBalanceEntry from "../../../models/DailyBalance"
+import ReportTablePagination from "./ReportTablePagination"
 
 interface ReportBalanceTabProps {
   balance: DailyBalanceEntry[]
+  totalCount: number
+  page: number
+  pageSize: number
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
 }
 
-export default function ReportBalanceTab({ balance }: ReportBalanceTabProps) {
+export default function ReportBalanceTab({
+  balance,
+  totalCount,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+}: ReportBalanceTabProps) {
   const theme = useMantineTheme()
   return (
     <>
@@ -35,6 +48,14 @@ export default function ReportBalanceTab({ balance }: ReportBalanceTabProps) {
           ))}
         </tbody>
       </Table>
+      <ReportTablePagination
+        totalCount={totalCount}
+        page={page}
+        pageSize={pageSize}
+        itemLabel="dias"
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </>
   )
 }

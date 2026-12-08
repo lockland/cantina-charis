@@ -2,12 +2,18 @@ import { Box, Flex, Space, Table, Title, useMantineTheme } from "@mantine/core"
 import { AppDatePickerInput } from "../../../ui"
 import DecimalFormatter from "../../../helpers/Decimal"
 import { OutgoingRow } from "./outgoingsReport"
+import ReportTablePagination from "./ReportTablePagination"
 
 interface ReportOutgoingsTabProps {
   dateRange: [Date | null, Date | null]
   onDateRangeChange: (value: [Date | null, Date | null]) => void
   outgoingsRows: OutgoingRow[]
   outgoingsTotal: string
+  totalCount: number
+  page: number
+  pageSize: number
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
 }
 
 export default function ReportOutgoingsTab({
@@ -15,6 +21,11 @@ export default function ReportOutgoingsTab({
   onDateRangeChange,
   outgoingsRows,
   outgoingsTotal,
+  totalCount,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
 }: ReportOutgoingsTabProps) {
   const theme = useMantineTheme()
   return (
@@ -75,6 +86,14 @@ export default function ReportOutgoingsTab({
           ))}
         </tbody>
       </Table>
+      <ReportTablePagination
+        totalCount={totalCount}
+        page={page}
+        pageSize={pageSize}
+        itemLabel="despesas"
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </>
   )
 }

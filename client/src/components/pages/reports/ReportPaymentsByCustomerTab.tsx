@@ -2,17 +2,30 @@ import { Center, Space, Table, Title, useMantineTheme } from "@mantine/core"
 import { AppSelect } from "../../../ui"
 import CustomerConsumption from "../../../models/CustomerPayment"
 import { CustomerNamesOptionType } from "../../../models/Customer"
+import ReportTablePagination from "./ReportTablePagination"
 
 interface ReportConsumptionByCustomerTabProps {
   customerNames: CustomerNamesOptionType[]
+  selectedCustomerId: string | null
   consumptionByCustomer: CustomerConsumption[]
+  totalCount: number
+  page: number
+  pageSize: number
   onCustomerChange: (customerId: string | null) => void
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
 }
 
 export default function ReportConsumptionByCustomerTab({
   customerNames,
+  selectedCustomerId,
   consumptionByCustomer,
+  totalCount,
+  page,
+  pageSize,
   onCustomerChange,
+  onPageChange,
+  onPageSizeChange,
 }: ReportConsumptionByCustomerTabProps) {
   const theme = useMantineTheme()
   return (
@@ -28,6 +41,7 @@ export default function ReportConsumptionByCustomerTab({
         label="Selecione o cliente"
         placeholder="Digite o nome do cliente"
         withAsterisk
+        value={selectedCustomerId}
         onChange={onCustomerChange}
       />
       <Space mt="xl" />
@@ -60,6 +74,14 @@ export default function ReportConsumptionByCustomerTab({
           ))}
         </tbody>
       </Table>
+      <ReportTablePagination
+        totalCount={totalCount}
+        page={page}
+        pageSize={pageSize}
+        itemLabel="itens"
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </>
   )
 }

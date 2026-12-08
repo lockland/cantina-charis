@@ -5,7 +5,6 @@ import { OrderApiRecord, OrderFormValues } from '../models/Order';
 import { OutgoingType } from '../models/Outgoing';
 import { CustomerType } from '../models/Customer';
 import { ProductDetails } from '../models/Product';
-import type CustomerConsumption from '../models/CustomerPayment';
 import { buildCreateOrderBody } from '../helpers/buildCreateOrderBody';
 import { moneyAmount } from '../helpers/money';
 
@@ -83,8 +82,14 @@ export function getOutgoingsByEvent(eventId: number) {
 }
 
 /** Despesas por período (datas inclusivas). from/to em YYYY-MM-DD. */
-export function getOutgoingsByDateRange(from: string, to: string) {
-  return fetcher(`/api/reports/outgoings?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
+export function getOutgoingsByDateRange(from: string, to: string, page: number, pageSize: number) {
+  const query = new URLSearchParams({
+    from,
+    to,
+    page: String(page),
+    page_size: String(pageSize),
+  })
+  return fetcher(`/api/reports/outgoings?${query.toString()}`)
 }
 
 export function getPendingOrders(eventId: number) {
@@ -148,14 +153,22 @@ export function deleteOrder(orderId: number) {
   })
 }
 
-export function getEventsSummary() {
-  return fetcher("/api/reports/summaries")
+export function getEventsSummary(page: number, pageSize: number) {
+  const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) })
+  return fetcher(`/api/reports/summaries?${query.toString()}`)
 }
 
-export function getBalance(days: number) {
-  return fetcher(`/api/reports/balance/${days}`)
+export function getBalance(days: number, page: number, pageSize: number) {
+  const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) })
+  return fetcher(`/api/reports/balance/${days}?${query.toString()}`)
 }
 
-export function getCustomerConsumption(customerId: string) {
-  return fetcher<CustomerConsumption[]>(`/api/reports/consumption/${customerId}`)
+export function getCustomerConsumption(customerId: string, page: number, pageSize: number) {
+  const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) })
+  return fetcher(`/api/reports/consumption/${customerId}?${query.toString()}`)
+}
+
+export function getSoldProductsReport(eventId: number, page: number, pageSize: number) {
+  const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) })
+  return fetcher(`/api/reports/sold-products/${eventId}?${query.toString()}`)
 }
