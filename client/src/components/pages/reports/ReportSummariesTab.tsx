@@ -1,18 +1,32 @@
 import { Flex, Table, Title, useMantineTheme } from "@mantine/core"
 import ReportEntry from "../../../models/ReportEntry"
-import ReportEntries from "../../../models/ReportsEntries"
+import ReportTablePagination from "./ReportTablePagination"
 
 interface ReportSummariesTabProps {
-  summaryRows: ReportEntries
+  summaryRows: ReportEntry[]
+  totalLiquidFundsLabel: string
+  totalCount: number
+  page: number
+  pageSize: number
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
 }
 
-export default function ReportSummariesTab({ summaryRows }: ReportSummariesTabProps) {
+export default function ReportSummariesTab({
+  summaryRows,
+  totalLiquidFundsLabel,
+  totalCount,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+}: ReportSummariesTabProps) {
   const theme = useMantineTheme()
   return (
     <>
       <Flex direction="column" align="center" mb="md">
         <Title>Sumário dos eventos cadastrados</Title>
-        <Title order={2}>Valor apurado até o momento: {summaryRows.getFormattedLiquidFounds()}</Title>
+        <Title order={2}>Valor apurado até o momento: {totalLiquidFundsLabel}</Title>
       </Flex>
       <Table
         bg={theme.other?.secondaryBackground as string}
@@ -47,6 +61,14 @@ export default function ReportSummariesTab({ summaryRows }: ReportSummariesTabPr
           ))}
         </tbody>
       </Table>
+      <ReportTablePagination
+        totalCount={totalCount}
+        page={page}
+        pageSize={pageSize}
+        itemLabel="eventos"
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </>
   )
 }
