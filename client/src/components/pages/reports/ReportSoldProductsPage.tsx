@@ -1,40 +1,76 @@
 import { useCallback, useEffect, useState } from "react"
-import { getAllEvents, getOrders } from "../../../hooks/useAPI"
+import { getAllEvents, getSoldProductsReport } from "../../../hooks/useAPI"
 import type { EventType } from "../../../models/Event"
 import DecimalFormatter from "../../../helpers/Decimal"
-import { SoldProductRow, buildSoldProductRows, type OrderForReport } from "./soldProductsReport"
+import { moneyAmount } from "../../../helpers/money"
+import { DEFAULT_REPORT_PAGE_SIZE, type SoldProductsReportPage } from "../../../types/reportPagination"
+import { SoldProductRow, mapSoldProductRowFromApi } from "./soldProductsReport"
 import ReportSoldProductsTab from "./ReportSoldProductsTab"
 import { ReportPageFrame } from "./ReportPageFrame"
 
 export default function ReportSoldProductsPage() {
   const [eventOptions, setEventOptions] = useState<{ value: string; label: string }[]>([])
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
   const [soldProductsRows, setSoldProductsRows] = useState<SoldProductRow[]>([])
   const [soldProductsTotal, setSoldProductsTotal] = useState<string>("R$ 0,00")
-  const [loading, setLoading] = useState(true)
+  const [totalCount, setTotalCount] = useState(0)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_REPORT_PAGE_SIZE)
+  const [loadingEvents, setLoadingEvents] = useState(true)
+  const [loadingProducts, setLoadingProducts] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    setLoading(true)
+    setLoadingEvents(true)
     setError(null)
     getAllEvents()
       .then((response: EventType[]) => {
         setEventOptions(response.map((event) => ({ value: String(event.event_id), label: event.event_name })))
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Erro ao carregar"))
-      .finally(() => setLoading(false))
+      .finally(() => setLoadingEvents(false))
   }, [])
 
-  const handleEventSelect = useCallback(
-    async (eventId: string | null) => {
-      if (!eventId) return
-      const eventName = eventOptions.find((o) => o.value === eventId)?.label ?? ""
-      const orders = await getOrders(Number(eventId))
-      const { rows, total } = buildSoldProductRows(orders as OrderForReport[], eventName)
-      setSoldProductsRows(rows)
-      setSoldProductsTotal(DecimalFormatter.format(total))
-    },
-    [eventOptions]
-  )
+  const loadSoldProducts = useCallback(async (eventId: string, activePage: number, activePageSize: number) => {
+    setLoadingProducts(true)
+    setError(null)
+    try {
+      const response = (await getSoldProductsReport(Number(eventId), activePage, activePageSize)) as SoldProductsReportPage
+      const items = Array.isArray(response.items) ? (response.items as SoldProductRow[]) : []
+      setSoldProductsRows(items.map(mapSoldProductRowFromApi))
+      setSoldProductsTotal(DecimalFormatter.format(moneyAmount(response.total_revenue)))
+      setTotalCount(Number(response.total_count) || 0)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro ao carregar produtos vendidos")
+      setSoldProductsRows([])
+      setSoldProductsTotal(DecimalFormatter.format(0))
+      setTotalCount(0)
+    } finally {
+      setLoadingProducts(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!selectedEventId) {
+      setSoldProductsRows([])
+      setSoldProductsTotal(DecimalFormatter.format(0))
+      setTotalCount(0)
+      return
+    }
+    loadSoldProducts(selectedEventId, page, pageSize)
+  }, [selectedEventId, page, pageSize, loadSoldProducts])
+
+  function handleEventSelect(eventId: string | null) {
+    setSelectedEventId(eventId)
+    setPage(1)
+  }
+
+  function handlePageSizeChange(nextPageSize: number) {
+    setPageSize(nextPageSize)
+    setPage(1)
+  }
+
+  const loading = loadingEvents || loadingProducts
 
   return (
     <ReportPageFrame loading={loading} error={error}>
@@ -42,7 +78,12 @@ export default function ReportSoldProductsPage() {
         eventOptions={eventOptions}
         soldProductsRows={soldProductsRows}
         soldProductsTotal={soldProductsTotal}
+        totalCount={totalCount}
+        page={page}
+        pageSize={pageSize}
         onEventSelect={handleEventSelect}
+        onPageChange={setPage}
+        onPageSizeChange={handlePageSizeChange}
       />
     </ReportPageFrame>
   )

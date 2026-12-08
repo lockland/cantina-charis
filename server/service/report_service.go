@@ -23,10 +23,7 @@ func (s *ReportService) ListEventSummariesWithBalances() ([]repository.EventSumm
 	if err != nil {
 		return nil, err
 	}
-	for i := range result {
-		result[i].Balance = result[i].OpenAmount.Add(result[i].Incoming).Sub(result[i].Outgoing)
-		result[i].LiquidFunds = result[i].Incoming.Sub(result[i].Outgoing)
-	}
+	applyEventSummaryBalances(result)
 	return result, nil
 }
 

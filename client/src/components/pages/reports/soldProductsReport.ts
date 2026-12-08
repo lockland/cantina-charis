@@ -20,6 +20,19 @@ export interface OrderForReport {
   order_items?: OrderItemForReport[]
 }
 
+export function mapSoldProductRowFromApi(row: SoldProductRow): SoldProductRow {
+  return {
+    event_name: row.event_name,
+    order_created_at: row.order_created_at,
+    customer_name: row.customer_name,
+    product_name: row.product_name,
+    price: Number(row.price),
+    quantity: Number(row.quantity),
+    subtotal: Number(row.subtotal),
+  }
+}
+
+/** Mantido para testes e usos legados que ainda montam linhas a partir de pedidos completos. */
 export function buildSoldProductRows(
   orders: OrderForReport[],
   eventName: string

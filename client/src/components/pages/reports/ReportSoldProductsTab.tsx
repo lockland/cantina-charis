@@ -2,19 +2,30 @@ import { Flex, Space, Table, Title, useMantineTheme } from "@mantine/core"
 import { AppSelect } from "../../../ui"
 import DecimalFormatter from "../../../helpers/Decimal"
 import { SoldProductRow } from "./soldProductsReport"
+import ReportTablePagination from "./ReportTablePagination"
 
 interface ReportSoldProductsTabProps {
   eventOptions: { value: string; label: string }[]
   soldProductsRows: SoldProductRow[]
   soldProductsTotal: string
+  totalCount: number
+  page: number
+  pageSize: number
   onEventSelect: (eventId: string | null) => void
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
 }
 
 export default function ReportSoldProductsTab({
   eventOptions,
   soldProductsRows,
   soldProductsTotal,
+  totalCount,
+  page,
+  pageSize,
   onEventSelect,
+  onPageChange,
+  onPageSizeChange,
 }: ReportSoldProductsTabProps) {
   const theme = useMantineTheme()
   return (
@@ -63,6 +74,14 @@ export default function ReportSoldProductsTab({
           ))}
         </tbody>
       </Table>
+      <ReportTablePagination
+        totalCount={totalCount}
+        page={page}
+        pageSize={pageSize}
+        itemLabel="itens"
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </>
   )
 }

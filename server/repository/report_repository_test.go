@@ -27,4 +27,17 @@ func TestReportRepository_ListEventSummaries(t *testing.T) {
 		require.Len(t, got, 1)
 		assert.Equal(t, "Gala", got[0].Name)
 	})
+
+	t.Run("given events when paginating then count and page match", func(t *testing.T) {
+		db := testutil.OpenSQLite(t)
+		require.NoError(t, db.Create(&models.Event{Name: "A", Open: true}).Error)
+		require.NoError(t, db.Create(&models.Event{Name: "B", Open: true}).Error)
+		r := NewReportRepository(db)
+		count, err := r.CountEventSummaries()
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), count)
+		page, err := r.ListEventSummariesPage(0, 1)
+		require.NoError(t, err)
+		require.Len(t, page, 1)
+	})
 }

@@ -177,6 +177,7 @@ func setupApiRoutes(app *fiber.App) {
 	reports.Get("/summaries", reportController.GetSummaries)
 	reports.Get("/outgoings", reportController.GetOutgoingsByDateRange)
 	reports.Get("/balance/:lastDays", reportController.GetBalance)
+	reports.Get("/sold-products/:event_id", reportController.GetSoldProductsByEvent)
 	reports.Get("/consumption/:customer_id", reportController.GetConsumption)
 }
 

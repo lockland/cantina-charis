@@ -2,17 +2,28 @@ import { Center, Space, Table, Title, useMantineTheme } from "@mantine/core"
 import { AppSelect } from "../../../ui"
 import CustomerConsumption from "../../../models/CustomerPayment"
 import { CustomerNamesOptionType } from "../../../models/Customer"
+import ReportTablePagination from "./ReportTablePagination"
 
 interface ReportConsumptionByCustomerTabProps {
   customerNames: CustomerNamesOptionType[]
   consumptionByCustomer: CustomerConsumption[]
+  totalCount: number
+  page: number
+  pageSize: number
   onCustomerChange: (customerId: string | null) => void
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
 }
 
 export default function ReportConsumptionByCustomerTab({
   customerNames,
   consumptionByCustomer,
+  totalCount,
+  page,
+  pageSize,
   onCustomerChange,
+  onPageChange,
+  onPageSizeChange,
 }: ReportConsumptionByCustomerTabProps) {
   const theme = useMantineTheme()
   return (
@@ -60,6 +71,14 @@ export default function ReportConsumptionByCustomerTab({
           ))}
         </tbody>
       </Table>
+      <ReportTablePagination
+        totalCount={totalCount}
+        page={page}
+        pageSize={pageSize}
+        itemLabel="itens"
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </>
   )
 }
