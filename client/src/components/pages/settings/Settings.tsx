@@ -9,7 +9,7 @@ import {
 } from "@mantine/core"
 import { notifications } from "@mantine/notifications"
 import { useEffect, useState } from "react"
-import { fetchLocalPrinters } from "../../../helpers/localPrinter"
+import { fetchLocalPrinters, localPrinterBaseUrl } from "../../../helpers/localPrinter"
 import {
   SUPPORTED_PRINTER_MANUFACTURERS,
   defaultPrintSettings,
@@ -100,7 +100,7 @@ export default function Settings() {
       <Title order={4}>Impressão</Title>
       {printersError && (
         <Text size="sm" color="red">
-          {printersError} Verifique se o serviço em 127.0.0.1:4013 está em execução.
+          {printersError} Verifique se o serviço de impressão em {localPrinterBaseUrl()} está em execução.
         </Text>
       )}
 

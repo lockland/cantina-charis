@@ -52,7 +52,7 @@ export async function captureTicketAsPdf(element: HTMLElement): Promise<Blob> {
     image.src = dataUrl
   })
 
-  const widthMm = 58
+  const widthMm = 48
   const heightMm = (image.height / image.width) * widthMm
   const pdf = new jsPDF({
     orientation: "portrait",

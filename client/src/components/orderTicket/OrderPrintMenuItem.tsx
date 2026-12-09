@@ -78,7 +78,7 @@ export function OrderPrintMenuItem({ customerName, orders, totalAmount }: OrderP
 
   return (
     <>
-      <Menu.Item onClick={() => void handlePrint()} disabled={busy}>
+      <Menu.Item closeMenuOnClick={false} onClick={() => void handlePrint()} disabled={busy}>
         Imprimir
       </Menu.Item>
       {createPortal(<OrderTicketPrint ref={ticketRef} ticket={ticket} mode={portalMode} />, document.body)}
