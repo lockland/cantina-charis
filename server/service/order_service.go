@@ -1,8 +1,6 @@
 package service
 
 import (
-	"strings"
-
 	"github.com/lockland/cantina-charis/server/models"
 	"github.com/lockland/cantina-charis/server/repository"
 	"github.com/shopspring/decimal"
@@ -28,7 +26,6 @@ func NewOrderService(orderRepo *repository.OrderRepository, eventRepo *repositor
 // RegisterPayment is what the cashier decided on the observation screen.
 // CashReceived is the amount typed before it is capped at the order total.
 type RegisterPayment struct {
-	TakeAway            bool
 	LeaveChangeAsCredit bool
 	CashReceived        decimal.Decimal
 }
@@ -51,7 +48,6 @@ func (s *OrderService) PlaceRegisteredOrder(customerName string, order *models.O
 		return err
 	}
 	order.CustomerID = order.Customer.ID
-	order.Observation = observationWithTakeaway(order.Observation, payment.TakeAway)
 
 	troco := trocoLeftAsCredit(payment, order.OrderAmount)
 	if payment.LeaveChangeAsCredit && !troco.GreaterThan(decimal.Zero) {
@@ -87,18 +83,6 @@ func placementMayConsumeCreditAutomatically(payment RegisterPayment, paidOnThisO
 		return false
 	}
 	return true
-}
-
-// observationWithTakeaway prefixes the kitchen note when the order is to go.
-func observationWithTakeaway(typed string, takeaway bool) string {
-	typed = strings.TrimSpace(typed)
-	if !takeaway {
-		return typed
-	}
-	if typed == "" {
-		return "Levar"
-	}
-	return "Levar\n" + typed
 }
 
 func trocoLeftAsCredit(payment RegisterPayment, orderAmount decimal.Decimal) decimal.Decimal {

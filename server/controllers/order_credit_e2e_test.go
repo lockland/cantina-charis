@@ -30,7 +30,6 @@ func TestOrderCreditE2E(t *testing.T) {
 			"customer_paid_value": 100,
 			"order_amount": 4,
 			"leave_change_as_credit": true,
-			"take_away": false,
 			"observation": "",
 			"products": [{"id": %d, "name": "Agua", "quantity": 1, "price": 4, "total": 4}]
 		}`, ev.ID, product.ID)
@@ -63,7 +62,6 @@ func TestOrderCreditE2E(t *testing.T) {
 			"customer_paid_value": 100,
 			"order_amount": 40,
 			"leave_change_as_credit": true,
-			"take_away": false,
 			"observation": "",
 			"products": [{"id": %d, "name": "Prato", "quantity": 1, "price": 1, "total": 1}]
 		}`, ev.ID, product.ID)

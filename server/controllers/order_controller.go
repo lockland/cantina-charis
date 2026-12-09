@@ -34,7 +34,6 @@ func (c *OrderController) CreateOrder(f fiber.Ctx) error {
 	lines := payload.toOrderProducts()
 
 	err = c.orders.PlaceRegisteredOrder(payload.CustomerName, &order, lines, service.RegisterPayment{
-		TakeAway:            payload.TakeAway,
 		LeaveChangeAsCredit: payload.LeaveChangeAsCredit,
 		CashReceived:        payload.CustomerPaidValue,
 	})
@@ -122,7 +121,6 @@ type createOrderPayload struct {
 	CustomerPaidValue   decimal.Decimal             `json:"customer_paid_value"`
 	Observation         string                      `json:"observation"`
 	OrderAmount         decimal.Decimal             `json:"order_amount"`
-	TakeAway            bool                        `json:"take_away"`
 	LeaveChangeAsCredit bool                        `json:"leave_change_as_credit"`
 	Products            []createOrderProductPayload `json:"products"`
 }

@@ -16,13 +16,26 @@ export interface CreateOrderBody {
   observation: string
   customer_paid_value: number
   order_amount: number
-  take_away: boolean
   leave_change_as_credit: boolean
   products: CreateOrderProductLine[]
 }
 
 export function checkoutChangeAmount(paid: unknown, orderTotal: unknown): number {
   return moneyAmount(paid) - moneyAmount(orderTotal)
+}
+
+const TAKEAWAY_OBSERVATION_PREFIX = "LEVAR"
+
+/** Texto enviado na observação quando o pedido é para levar (prefixo na cozinha/comanda). */
+export function observationWithTakeaway(typed: string, takeaway: boolean): string {
+  const trimmed = typed.trim()
+  if (!takeaway) {
+    return trimmed
+  }
+  if (trimmed === "") {
+    return TAKEAWAY_OBSERVATION_PREFIX
+  }
+  return `${TAKEAWAY_OBSERVATION_PREFIX}\n${trimmed}`
 }
 
 /** Monta o JSON de POST /api/orders (fonte única para o caixa e testes). */
@@ -44,10 +57,9 @@ export function buildCreateOrderBody(values: OrderFormValues): CreateOrderBody {
   return {
     event_id: values.event_id,
     customer_name: values.customer_name,
-    observation: values.observation ?? "",
+    observation: observationWithTakeaway(values.observation ?? "", values.take_away === true),
     customer_paid_value: moneyAmount(values.customer_paid_value),
     order_amount: moneyAmount(values.order_amount),
-    take_away: values.take_away === true,
     leave_change_as_credit: values.leave_change_as_credit === true,
     products,
   }

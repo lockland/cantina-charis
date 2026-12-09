@@ -83,7 +83,7 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 		assert.True(t, balance.Equal(dec("100")))
 	})
 
-	t.Run("given takeaway and change left as credit then the note is prefixed and customer balance rises", func(t *testing.T) {
+	t.Run("given observation with takeaway prefix and change left as credit then customer balance rises", func(t *testing.T) {
 		db := testutil.OpenSQLite(t)
 		ev := models.Event{Name: "E", Open: true}
 		require.NoError(t, db.Create(&ev).Error)
@@ -94,15 +94,14 @@ func TestOrderService_PlaceOrder(t *testing.T) {
 			EventID:     ev.ID,
 			OrderAmount: dec("20"),
 			PaidValue:   dec("20"),
-			Observation: "sem cebola",
+			Observation: "LEVAR\nsem cebola",
 		}
 		lines := []models.OrderProduct{{ProductID: product.ID, ProductQuantity: 1}}
 		require.NoError(t, svc.PlaceRegisteredOrder("Vera", &order, lines, RegisterPayment{
-			TakeAway:            true,
 			LeaveChangeAsCredit: true,
 			CashReceived:        dec("50"),
 		}))
-		assert.Equal(t, "Levar\nsem cebola", order.Observation)
+		assert.Equal(t, "LEVAR\nsem cebola", order.Observation)
 		assert.True(t, order.PaidValue.Equal(dec("20")))
 
 		balance, err := repository.NewCreditRepository(db).UnusedBalance(order.CustomerID)

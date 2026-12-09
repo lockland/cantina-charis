@@ -78,8 +78,7 @@ func TestOrderCreditExploratory(t *testing.T) {
 		"customer_paid_value": 100,
 		"order_amount": 40,
 		"leave_change_as_credit": true,
-		"take_away": true,
-		"observation": "mesa fundo",
+		"observation": "LEVAR\nmesa fundo",
 		"products": [{"id": %d, "name": "Suco exploratório", "quantity": 1, "price": 40, "total": 40}]
 	}`, event.ID, product.ID)
 	status, order1Body := apiTestPost(t, app, "/api/orders", firstOrderPayload)
@@ -89,8 +88,8 @@ func TestOrderCreditExploratory(t *testing.T) {
 		Observation string `json:"observation"`
 	}
 	require.NoError(t, json.Unmarshal(order1Body, &order1))
-	assert.Equal(t, "Levar\nmesa fundo", order1.Observation)
-	logStep("pedido 1 registrado; cliente id=%d; observação com Levar", order1.CustomerID)
+	assert.Equal(t, "LEVAR\nmesa fundo", order1.Observation)
+	logStep("pedido 1 registrado; cliente id=%d; observação com LEVAR", order1.CustomerID)
 
 	status, balanceBody := apiTestGet(t, app, "/api/credits/balance?customer_name=Cliente%20Explorat%C3%B3rio")
 	require.Equal(t, fiber.StatusOK, status, string(balanceBody))
