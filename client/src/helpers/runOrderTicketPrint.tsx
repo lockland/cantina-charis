@@ -18,6 +18,8 @@ interface TicketMount {
 function mountTicketHost(ticket: OrderTicket): TicketMount {
   const host = document.createElement("div")
   host.setAttribute("data-order-ticket-print-host", "true")
+  // Filho direto lógico de body para @media print (body > .order-ticket-print--active).
+  host.style.display = "contents"
   document.body.appendChild(host)
 
   const elementRef = createRef<HTMLElement>()
@@ -47,12 +49,22 @@ function mountTicketHost(ticket: OrderTicket): TicketMount {
 
 function fallbackBrowserPrint(ticket: OrderTicket) {
   const mount = mountTicketHost(ticket)
-  try {
-    mount.setMode("print")
-    window.print()
-  } finally {
-    window.setTimeout(() => mount.unmount(), 500)
+  mount.setMode("print")
+
+  let finished = false
+  const finish = () => {
+    if (finished) {
+      return
+    }
+    finished = true
+    mount.unmount()
   }
+
+  window.addEventListener("afterprint", finish, { once: true })
+  window.requestAnimationFrame(() => {
+    window.print()
+    window.setTimeout(finish, 3000)
+  })
 }
 
 export async function runOrderTicketPrint(ticket: OrderTicket, settings?: PrintSettings): Promise<void> {
@@ -61,8 +73,9 @@ export async function runOrderTicketPrint(ticket: OrderTicket, settings?: PrintS
     notifications.show({
       color: "yellow",
       title: "Impressão",
-      message: "Configure a impressora em Configurações antes de imprimir.",
+      message: "Impressora não configurada. Usando impressão do navegador.",
     })
+    fallbackBrowserPrint(ticket)
     return
   }
 

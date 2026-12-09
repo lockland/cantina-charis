@@ -113,8 +113,12 @@
     -webkit-print-color-adjust: economy;
   }
 
-  body> :not(.order-ticket-print--active) {
+  body> :not(.order-ticket-print--active):not(:has(.order-ticket-print--active)) {
     display: none !important;
+  }
+
+  [data-order-ticket-print-host] .order-ticket-print--active {
+    display: block !important;
   }
 
   .order-ticket-print--active,
