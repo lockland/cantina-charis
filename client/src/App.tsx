@@ -12,6 +12,7 @@ import ReportSoldProductsPage from './components/pages/reports/ReportSoldProduct
 import ReportOutgoingsPage from './components/pages/reports/ReportOutgoingsPage';
 import Debits from './components/pages/debits/Debits';
 import Home from './components/pages/home/Home';
+import Settings from './components/pages/settings/Settings';
 import { Container, Space } from '@mantine/core';
 
 import { useSession } from "./hooks/useSession"
@@ -78,6 +79,7 @@ function App() {
               <Route path="outgoings" element={<ReportOutgoingsPage />} />
             </Route>
             <Route path="/customers-debits" element={<Debits />} />
+            <Route path="/settings" element={<Settings />} />
           </Routes>
         </ViewerRouteGuard>
       </Container>

@@ -21,14 +21,22 @@ type textCall struct {
 	text        string
 }
 
+type documentCall struct {
+	printerName string
+	contentType string
+	payload     []byte
+}
+
 type fakePrinterDevice struct {
-	names     []string
-	listErr   error
-	jobID     string
-	rawErr    error
-	textErr   error
-	rawCalls  []rawCall
-	textCalls []textCall
+	names          []string
+	listErr        error
+	jobID          string
+	rawErr         error
+	textErr        error
+	documentErr    error
+	rawCalls       []rawCall
+	textCalls      []textCall
+	documentCalls  []documentCall
 }
 
 func (d *fakePrinterDevice) ListPrinterNames() ([]string, error) {
@@ -48,6 +56,15 @@ func (d *fakePrinterDevice) SubmitRaw(printerName string, columns, fontSize int,
 func (d *fakePrinterDevice) SubmitText(printerName, text string) error {
 	d.textCalls = append(d.textCalls, textCall{printerName: printerName, text: text})
 	return d.textErr
+}
+
+func (d *fakePrinterDevice) SubmitDocument(printerName, contentType string, payload []byte) (string, error) {
+	d.documentCalls = append(d.documentCalls, documentCall{
+		printerName: printerName,
+		contentType: contentType,
+		payload:     append([]byte(nil), payload...),
+	})
+	return d.jobID, d.documentErr
 }
 
 func TestPrintUsesThermalTicketForConfiguredManufacturer(t *testing.T) {
@@ -72,6 +89,27 @@ func TestPrintUsesThermalTicketForConfiguredManufacturer(t *testing.T) {
 	assert.True(t, bytes.HasPrefix(call.payload, []byte{27, 64}))
 	assert.Contains(t, string(call.payload), "Cafe")
 	assert.Equal(t, byte(10), call.payload[len(call.payload)-1])
+	assert.Empty(t, device.textCalls)
+}
+
+func TestPrintDocumentUsesSubmitDocument(t *testing.T) {
+	device := &fakePrinterDevice{names: []string{"PDF"}, jobID: "PDF-9"}
+	printer := NewPrinterService(device)
+
+	jobID, err := printer.Print(PrintRequest{
+		Document:    []byte("%PDF-1.4 test"),
+		ContentType: "application/pdf",
+		PrinterName: "PDF",
+		Columns:     48,
+		FontSize:    8,
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "PDF-9", jobID)
+	require.Len(t, device.documentCalls, 1)
+	assert.Equal(t, "PDF", device.documentCalls[0].printerName)
+	assert.Equal(t, "application/pdf", device.documentCalls[0].contentType)
+	assert.Empty(t, device.rawCalls)
 	assert.Empty(t, device.textCalls)
 }
 

@@ -59,7 +59,7 @@ func TestPrinterRoutes(t *testing.T) {
 	assert.Contains(t, printResponse.Header.Get("Content-Type"), "application/json")
 	body, err := io.ReadAll(printResponse.Body)
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"jobId":"Epson-7","message":"Successfully printed","version":"0.0.1"}`, string(body))
+	assert.JSONEq(t, `{"jobId":"Epson-7","message":"Successfully printed","version":"0.0.2"}`, string(body))
 	assert.Equal(t, service.PrintRequest{
 		Invoice:      "COMANDA — NÃO ENTREGAR",
 		PrinterName:  "MPT2-USB",
@@ -67,6 +67,28 @@ func TestPrinterRoutes(t *testing.T) {
 		Columns:      32,
 		FontSize:     8,
 	}, *printed)
+}
+
+func TestPrinterRoutesPrintDocument(t *testing.T) {
+	app := fiber.New()
+	printed := &service.PrintRequest{}
+	RegisterPrinterRoutes(app, fakePrinterUseCase{
+		printers:  []string{"PDF"},
+		jobID:     "PDF-3",
+		lastPrint: printed,
+	})
+
+	request := httptest.NewRequest(http.MethodPost, "/print", strings.NewReader(
+		`{"document":{"contentType":"application/pdf","base64":"JVBERi0xLjQK"},"printerConfig":{"printer":"PDF","printerManufacturer":"Epson","numberOfColumns":48,"fontSize":8}}`,
+	))
+	request.Header.Set("Content-Type", "application/json")
+	printResponse, err := app.Test(request)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, printResponse.StatusCode)
+	require.NotNil(t, printed)
+	assert.Equal(t, "PDF", printed.PrinterName)
+	assert.Equal(t, "application/pdf", printed.ContentType)
+	assert.Equal(t, []byte("%PDF-1.4\n"), printed.Document)
 }
 
 func TestPrinterRoutesReturnErrors(t *testing.T) {

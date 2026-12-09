@@ -45,6 +45,20 @@ func (p *CupsPrinter) ListPrinterNames() ([]string, error) {
 	return printerNames(output), nil
 }
 
+// SubmitDocument sends a PDF or image with lp as a normal print job (not raw ESC/POS).
+func (p *CupsPrinter) SubmitDocument(printerName, contentType string, payload []byte) (string, error) {
+	args := []string{"-d", printerName}
+	if strings.TrimSpace(contentType) != "" {
+		args = append(args, "-o", "document-format="+contentType)
+	}
+	args = append(args, "-")
+	output, err := p.runner.Run("lp", args, payload)
+	if err != nil {
+		return "", fmt.Errorf("imprimir documento: %w: %s", err, strings.TrimSpace(string(output)))
+	}
+	return jobIDFromLPOutput(output), nil
+}
+
 // SubmitText sends a plain-text document with lpr. The print use case uses this for the printer named PDF.
 func (p *CupsPrinter) SubmitText(printerName, text string) error {
 	output, err := p.runner.Run("lpr", []string{"-P", printerName}, []byte(text))
