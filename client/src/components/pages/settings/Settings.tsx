@@ -1,12 +1,5 @@
-import {
-  Button,
-  Group,
-  NumberInput,
-  Select,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core"
+import { Button, Group, Stack, Text, Title } from "@mantine/core"
+import { AppNumberInput, AppSelect } from "../../../ui"
 import { notifications } from "@mantine/notifications"
 import { useEffect, useState } from "react"
 import { fetchLocalPrinters, localPrinterBaseUrl } from "../../../helpers/localPrinter"
@@ -104,7 +97,7 @@ export default function Settings() {
         </Text>
       )}
 
-      <Select
+      <AppSelect
         label="Impressora"
         placeholder={loadingPrinters ? "Carregando…" : "Selecione"}
         data={printers}
@@ -115,7 +108,7 @@ export default function Settings() {
         disabled={loadingPrinters || printers.length === 0}
       />
 
-      <Select
+      <AppSelect
         label="Fabricante"
         data={[...SUPPORTED_PRINTER_MANUFACTURERS]}
         value={draft.printerConfig.printerManufacturer}
@@ -127,7 +120,7 @@ export default function Settings() {
         }
       />
 
-      <NumberInput
+      <AppNumberInput
         label="Colunas"
         min={1}
         max={255}
@@ -135,7 +128,7 @@ export default function Settings() {
         onChange={(value) => updatePrinterConfig("numberOfColumns", Number(value) || 48)}
       />
 
-      <NumberInput
+      <AppNumberInput
         label="Tamanho da fonte"
         min={1}
         max={99}
@@ -143,7 +136,7 @@ export default function Settings() {
         onChange={(value) => updatePrinterConfig("fontSize", Number(value) || 8)}
       />
 
-      <Select
+      <AppSelect
         label="Formato da comanda (caixa)"
         data={[
           { value: "pdf", label: "PDF" },
