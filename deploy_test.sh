@@ -47,6 +47,49 @@ if grep -q '^Environment=' "$unit"; then
   failures=$((failures + 1))
 fi
 
+deploy_sh="$root/deploy.sh"
+if ! grep -q 'load_node_toolchain' "$deploy_sh"; then
+  echo "FALHOU: deploy.sh precisa carregar o nvm antes do Yarn"
+  failures=$((failures + 1))
+fi
+if ! grep -q 'install_build_dependencies' "$deploy_sh"; then
+  echo "FALHOU: deploy.sh precisa instalar dependências antes do build"
+  failures=$((failures + 1))
+fi
+if ! grep -q 'yarn install --frozen-lockfile --check-files' "$deploy_sh"; then
+  echo "FALHOU: deploy.sh precisa instalar o client com yarn"
+  failures=$((failures + 1))
+fi
+if ! grep -q 'go mod download' "$deploy_sh"; then
+  echo "FALHOU: deploy.sh precisa baixar os módulos Go"
+  failures=$((failures + 1))
+fi
+if ! grep -q 'go mod verify' "$deploy_sh"; then
+  echo "FALHOU: deploy.sh precisa verificar os módulos Go"
+  failures=$((failures + 1))
+fi
+install_deps_line="$(awk '/install_build_dependencies/{ print NR; exit }' "$deploy_sh")"
+build_line="$(awk '/make build/{ print NR; exit }' "$deploy_sh")"
+if [[ -z "$install_deps_line" || -z "$build_line" || "$install_deps_line" -ge "$build_line" ]]; then
+  echo "FALHOU: deploy.sh precisa instalar dependências antes de make build"
+  failures=$((failures + 1))
+fi
+if grep -q '^build: deps' "$root/Makefile"; then
+  echo "FALHOU: make build não deve depender de deps; o deploy.sh instala as dependências"
+  failures=$((failures + 1))
+fi
+
+if grep -qE 'rsync.*reports|reports/\.' "$root/deploy.sh"; then
+  echo "FALHOU: deploy.sh não deve copiar a pasta reports"
+  failures=$((failures + 1))
+fi
+
+reports_install="$root/reports/install.sh"
+if ! grep -q 'rsync -a --exclude venv' "$reports_install"; then
+  echo "FALHOU: reports/install.sh precisa copiar os arquivos para cantina-charis/reports"
+  failures=$((failures + 1))
+fi
+
 rm -rf "$tmp"
 
 if [[ "$failures" -ne 0 ]]; then

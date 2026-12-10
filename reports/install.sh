@@ -2,7 +2,23 @@
 # Instala o dashboard e o registra no systemd do usuário que executa este script.
 set -euo pipefail
 
-app_dir="$(cd "$(dirname "$0")" && pwd)"
+source_dir="$(cd "$(dirname "$0")" && pwd)"
+app_dir="${HOME}/cantina-charis/reports"
+
+if [[ ! -f "${source_dir}/app.py" ]]; then
+  echo "Não encontrei app.py em ${source_dir}." >&2
+  exit 1
+fi
+
+mkdir -p "${app_dir}"
+if [[ "${source_dir}" != "${app_dir}" ]]; then
+  rsync -a --exclude venv --exclude '__pycache__' "${source_dir}/" "${app_dir}/"
+fi
+
+if [[ ! -f "${app_dir}/app.py" ]]; then
+  echo "Não consegui preparar ${app_dir}/app.py." >&2
+  exit 1
+fi
 
 if ! command -v python3 >/dev/null 2>&1; then
   echo "Python 3 é necessário para instalar o dashboard." >&2

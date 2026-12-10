@@ -12,7 +12,7 @@ No computador de uso, a partir da pasta do repositório:
 bash deploy.sh
 ```
 
-O script atualiza o repositório, gera a aplicação e a copia para `cantina-charis` dentro da home de quem executa o comando. Em seguida grava o serviço `cantina-charis` no systemd desse usuário, habilita, reinicia e mostra o status.
+O script atualiza o repositório, carrega o Node do nvm quando existir, instala as dependências do Yarn e do Go, gera a aplicação com `make build` e a copia para `cantina-charis` dentro da home de quem executa o comando. Em seguida grava o serviço `cantina-charis` no systemd desse usuário, habilita, reinicia e mostra o status.
 
 O serviço vale para qualquer conta. Onde o unit escreve `%h`, o systemd coloca a home de quem executa `systemctl --user`. A aplicação trabalha em `%h/cantina-charis`, guarda os dados em `%h/cantina-charis/cantina.db` e abre em `http://localhost:8080`. Para usar outra porta, coloque `API_PORT` em `%h/cantina-charis/cantina.env`.
 
@@ -47,7 +47,7 @@ O painel da pasta `reports` é outra leitura do mesmo movimento, no Streamlit, n
 bash reports/install.sh
 ```
 
-O script cria o ambiente, instala o que o painel precisa, grava o serviço `cantina-dashboard` no systemd do usuário e o inicia. O passo a passo dessa pasta está em `reports/README.md`. Abrir o `app.py` à mão, fora do serviço, lê `cantina-dev.db` na pasta corrente.
+O `install.sh` copia o código do dashboard para `%h/cantina-charis/reports`, cria o ambiente virtual ali, instala o que o painel precisa, grava o serviço `cantina-dashboard` no systemd do usuário e o inicia. O passo a passo está em `reports/README.md`. Abrir o `app.py` à mão, fora do serviço, lê `cantina-dev.db` na pasta corrente.
 
 ## Acesso
 
