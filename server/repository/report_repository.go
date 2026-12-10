@@ -10,15 +10,15 @@ import (
 
 // EventSummaryRow is one row from the event financial summaries report.
 type EventSummaryRow struct {
-	Id          int             `json:"event_id"`
-	Name        string          `json:"event_name"`
-	CreatedAt   time.Time       `json:"created_at"`
-	OpenAmount  decimal.Decimal `json:"open_amount"`
-	Incoming    decimal.Decimal `json:"incoming"`
-	Outgoing    decimal.Decimal `json:"outgoing"`
+	Id              int             `json:"event_id"`
+	Name            string          `json:"event_name"`
+	CreatedAt       time.Time       `json:"created_at"`
+	OpenAmount      decimal.Decimal `json:"open_amount"`
+	Incoming        decimal.Decimal `json:"incoming"`
+	Outgoing        decimal.Decimal `json:"outgoing"`
 	Debits      decimal.Decimal `json:"debits"`
 	Balance     decimal.Decimal `json:"balance"`
-	LiquidFunds decimal.Decimal `json:"liquid_funds"`
+	LiquidFunds     decimal.Decimal `json:"liquid_funds"`
 }
 
 // BalanceDayRow is one row from the balance-by-day report.

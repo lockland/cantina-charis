@@ -23,21 +23,58 @@ func (r *OrderRepository) FirstOrCreateCustomerByName(name string, customer *mod
 	return r.db.Where(models.Customer{Name: name}).FirstOrCreate(customer).Error
 }
 
+// CustomerHasOpenOrders reports whether the customer still owes on at least one order.
+func (r *OrderRepository) CustomerHasOpenOrders(customerID int) (bool, error) {
+	var count int64
+	err := r.db.Model(&models.Order{}).
+		Where("customer_id = ?", customerID).
+		Where("CAST(paid_value AS REAL) < CAST(order_amount AS REAL)").
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// OrderCreateHook runs inside the create-order transaction after the order row exists.
+type OrderCreateHook func(tx *gorm.DB, order *models.Order) error
+
 // CreateOrderWithLines saves the order and merged line items in one transaction, then reloads associations.
-func (r *OrderRepository) CreateOrderWithLines(order *models.Order, lines []models.OrderProduct) error {
+func (r *OrderRepository) CreateOrderWithLines(
+	order *models.Order,
+	lines []models.OrderProduct,
+	afterSave OrderCreateHook,
+) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(order).Error; err != nil {
+		if err := saveOrderRowTx(tx, order); err != nil {
 			return err
 		}
 		items := models.MergeOrderProductLines(order.ID, order.Customer.ID, lines)
 		if err := tx.Save(&items).Error; err != nil {
 			return err
 		}
-		return tx.
-			Preload("OrderProduct.Product").
-			Preload(clause.Associations).
-			Find(order).Error
+		if afterSave != nil {
+			if err := afterSave(tx, order); err != nil {
+				return err
+			}
+			if err := saveOrderRowTx(tx, order); err != nil {
+				return err
+			}
+		}
+		return reloadOrderTx(tx, order)
 	})
+}
+
+// saveOrderRowTx persists the order row without cascading Customer/Event (evita apagar credit_balance após troco).
+func saveOrderRowTx(tx *gorm.DB, order *models.Order) error {
+	return tx.Session(&gorm.Session{FullSaveAssociations: false}).Omit(clause.Associations).Save(order).Error
+}
+
+func reloadOrderTx(tx *gorm.DB, order *models.Order) error {
+	return tx.
+		Preload("OrderProduct.Product").
+		Preload(clause.Associations).
+		Find(order).Error
 }
 
 // ListAllOrders loads all orders with preloads used by the API.
@@ -73,15 +110,6 @@ func (r *OrderRepository) DeleteOrderWithProducts(orderID int) (int, error) {
 	return eventID, nil
 }
 
-func (r *OrderRepository) findOrderEventID(orderID int) (int, error) {
-	order := &models.Order{ID: orderID}
-	err := r.db.Select("event_id").First(order).Error
-	if err != nil {
-		return 0, err
-	}
-	return order.EventID, nil
-}
-
 func (r *OrderRepository) deleteOrderAndLines(orderID int) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("order_id = ?", orderID).Delete(&models.OrderProduct{}).Error; err != nil {
@@ -89,6 +117,15 @@ func (r *OrderRepository) deleteOrderAndLines(orderID int) error {
 		}
 		return tx.Delete(&models.Order{ID: orderID}).Error
 	})
+}
+
+func (r *OrderRepository) findOrderEventID(orderID int) (int, error) {
+	order := &models.Order{ID: orderID}
+	err := r.db.Select("event_id").First(order).Error
+	if err != nil {
+		return 0, err
+	}
+	return order.EventID, nil
 }
 
 // MarkOrderDelivered sets deliveried and done_at; returns event_id for notifications.

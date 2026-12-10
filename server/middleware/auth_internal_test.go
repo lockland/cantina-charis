@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -58,9 +59,9 @@ func TestBasicAuthRejection(t *testing.T) {
 }
 
 func TestAuthLogsWrongPassword(t *testing.T) {
-	t.Run("given admin and wrong password when request then log omits the password", func(t *testing.T) {
+	t.Run("given admin and wrong password when request then slog omits the password", func(t *testing.T) {
 		logs := captureLogs(t)
-		app := fiber.New()
+		app := fiber.New(fiber.Config{ErrorHandler: RespondWithClientFacingHTTPError})
 		app.Use(Auth())
 		app.Get("/api/auth/me", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 
@@ -73,6 +74,23 @@ func TestAuthLogsWrongPassword(t *testing.T) {
 		assert.Contains(t, logs.String(), "senha incorreta")
 		assert.Contains(t, logs.String(), "username=admin")
 		assert.NotContains(t, logs.String(), wrongPassword)
+	})
+
+	t.Run("given admin and wrong password when request then fiber access log shows senha incorreta", func(t *testing.T) {
+		var access bytes.Buffer
+		app := fiber.New(fiber.Config{ErrorHandler: RespondWithClientFacingHTTPError})
+		app.Use(logger.New(logger.Config{Stream: &access, DisableColors: true}))
+		app.Use(Auth())
+		app.Get("/api/auth/me", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+
+		wrongPassword := adminPassword + "errada"
+		req := httptest.NewRequest(fiber.MethodGet, "/api/auth/me", nil)
+		req.SetBasicAuth("admin", wrongPassword)
+		resp, err := app.Test(req)
+		require.NoError(t, err)
+		assert.Equal(t, fiber.StatusUnauthorized, resp.StatusCode)
+		assert.Contains(t, access.String(), "senha incorreta")
+		assert.NotContains(t, access.String(), wrongPassword)
 	})
 
 	t.Run("given no authorization header when request then password log stays absent", func(t *testing.T) {

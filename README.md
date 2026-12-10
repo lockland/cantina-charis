@@ -63,7 +63,7 @@ O `viewer` vê só **Pedidos**. Qualquer outro endereço da interface volta para
 
 Enquanto não há evento aberto, a tela pede o nome do evento, com pelo menos três caracteres, e o valor em dinheiro com que o caixa abre. **Abrir caixa** começa o expediente.
 
-Com o caixa aberto, um lado lista os pedidos daquele evento e o outro é o lançamento. O lançamento escolhe o cliente, o produto e a quantidade. Um nome novo de cliente pode ser criado ali mesmo, com **Adicionar**. Só entram produtos que estão no cardápio. O resumo mostra o total, o valor pago e o troco. Se a pessoa não pagou nada, o valor pago fica em zero e a diferença vira débito. Antes de gravar, uma janela pede a observação, que pode ficar vazia.
+Com o caixa aberto, um lado lista os pedidos daquele evento e o outro é o lançamento. O lançamento escolhe o cliente, o produto e a quantidade. O resumo mostra total, valor pago e troco. **Registrar Pedido** abre um passo curto: **Levar**, **Troco vira crédito** (só se houver troco), observação opcional e **Registrar**. Se **valor pago** ficar em zero, o saldo de crédito do cliente cobre esse pedido novo na hora (até o total dele), sem mexer nos débitos antigos. Se houver qualquer pagamento neste lançamento, o crédito não entra sozinho — use **Em Aberto**. Só o troco marcado vira saldo novo.
 
 **Registrar despesa** lança uma saída do caixa: a descrição, escolhida entre as que já existem ou criada na hora, e o valor. A despesa fica ligada ao evento aberto.
 
@@ -85,7 +85,9 @@ A tela lista os produtos com nome e preço. Dá para incluir um produto, editar 
 
 ### Em Aberto
 
-A tela lista quem ainda deve. Cada cliente abre um bloco com o total e, pedido por pedido, o evento, a data, o total, o que já foi pago e o que resta. **Quitar débito** pergunta o valor do abatimento. O valor percorre os pedidos daquele cliente, do mais antigo para o mais novo, e completa um antes de passar ao seguinte. Quando o total chega a zero, o cliente sai da lista.
+A tela lista quem ainda deve e também quem tem crédito disponível sem pedido em aberto. **TOTAL** é o que falta; quem só tem saldo mostra **Sem débito em aberto** e a etiqueta **Crédito** ao lado do nome. No menu **⋯** de cada linha com débito, **Quitar débito** ou **Quitar com crédito** abrem um modal para informar o valor (só a segunda aparece quando há saldo e débito). O abatimento segue do pedido mais antigo para o mais novo.
+
+Saldo novo só entra pelo caixa, com **Troco vira crédito** na confirmação do pedido, somando em `credit_balance` do cliente.
 
 ### Relatórios
 
@@ -103,11 +105,16 @@ Essas consultas leem o movimento pela própria aplicação. O painel Streamlit, 
 
 O débito de um cliente é a soma do que ainda falta em cada pedido: total do pedido menos o que já foi pago. Ele é calculado na hora, a partir dos pedidos.
 
-Há três formas de pagar:
+O **crédito** fica só em `credit_balance` na tabela de clientes, no mesmo espírito do débito calculado pelos pedidos: o saldo é do cliente; o que o pedido mostra é `paid_value` (dinheiro + crédito já aplicado).
 
-- No caixa, o **Valor pago** pode ser menor que o total. O restante fica em aberto.
-- **Pagar** em um pedido quita esse pedido inteiro. Um pedido já quitado não é pago de novo.
-- **Quitar débito** reparte um valor entre os pedidos em aberto do cliente, do mais antigo para o mais novo.
+Formas de pagar e usar crédito:
+
+- No caixa, **valor pago zero** no pedido novo: o crédito cobre esse pedido automaticamente (quem já devia de antes continua em aberto até quitar em **Em Aberto**).
+- No caixa, **qualquer valor pago** neste pedido: crédito não abate sozinho; o que faltar fica em aberto ou você quita depois em **Em Aberto**.
+- **Pagar** em um pedido no caixa quita esse pedido inteiro. Um pedido já quitado não é pago de novo.
+- **Quitar débito** em Em Aberto reparte dinheiro entre os pedidos em aberto do cliente, do mais antigo para o mais novo.
+- **Quitar com crédito** em Em Aberto (menu ⋯) abate o saldo de crédito nos pedidos em aberto, do mais antigo ao mais novo, no valor que você confirmar.
+- **Troco vira crédito** no passo de confirmação do caixa guarda o troco como saldo novo.
 
 A comanda do caixa usa o template da tela, vira PDF ou PNG no navegador e segue para o CUPS pelo serviço local. A impressão automática por texto é outro recurso: um sistema de fora envia o texto pronto para a máquina local, sem abrir a caixa de diálogo. O gestor de pedidos web do iFood é o caso principal. O navegador dele é aceito a partir de `https://gestordepedidos.ifood.com.br` e de `https://gestordepedidos-homologation.ifood.com.br`. Na mesma máquina, também valem `localhost` e `127.0.0.1` nas portas `4200`, `8080` e `5173`.
 
@@ -163,6 +170,8 @@ Todas as rotas abaixo, salvo as de impressão, ficam em `http://localhost:8080` 
 - `GET /api/outgoings` lista as descrições já usadas.
 - `GET /api/debits` lista quem tem saldo, com o total e os pedidos em aberto.
 - `PUT /api/debits/:customer_id/pay` abate um valor. O corpo é `{ "paid_value": 10.00 }`. Um valor negativo é recusado. Um valor positivo para quem não deve também é recusado.
+- `GET /api/credits/balance?customer_name=` devolve o saldo ainda não usado desse cliente. Nome desconhecido devolve zero.
+- `POST /api/credits/:customer_id/use` usa o saldo nos pedidos em aberto. O corpo é `{ "amount": 10.00 }`. Um valor maior que o saldo é recusado. Sem pedido em aberto, também.
 
 ### Relatórios
 

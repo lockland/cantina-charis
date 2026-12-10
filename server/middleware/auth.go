@@ -4,8 +4,8 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -39,7 +39,7 @@ func init() {
 }
 
 // basicAuthRejection explains a refused login. The password stays out of the
-// result because the journal is the place this text is written.
+// message because logs must not record it.
 func basicAuthRejection(username, password string) string {
 	switch username {
 	case "admin":
@@ -131,13 +131,37 @@ func Auth() fiber.Handler {
 
 		if role == "" {
 			c.Set("WWW-Authenticate", `Basic realm="Cantina Charis"`)
-			return c.Status(http.StatusUnauthorized).SendString("Unauthorized")
+			return loginUnauthorizedError(c)
 		}
 
 		c.Locals("role", role)
 		c.Locals("username", username)
 		return c.Next()
 	}
+}
+
+func loginUnauthorizedError(c fiber.Ctx) error {
+	detail := loginFailureDetail(c)
+	if detail == "" {
+		detail = "Unauthorized"
+	}
+	return fiber.NewError(fiber.StatusUnauthorized, detail)
+}
+
+func loginFailureDetail(c fiber.Ctx) string {
+	header := c.Get("Authorization")
+	if header == "" {
+		return ""
+	}
+
+	user, password, ok := parseBasicAuth(header)
+	if !ok {
+		return "credencial de login inválida"
+	}
+	if reason := basicAuthRejection(user, password); reason != "" {
+		return fmt.Sprintf("%s username=%s", reason, user)
+	}
+	return ""
 }
 
 func acceptBasicAuth(c fiber.Ctx) (role, username string) {

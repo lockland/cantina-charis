@@ -5,6 +5,9 @@ import { OrderApiRecord, OrderFormValues } from '../models/Order';
 import { OutgoingType } from '../models/Outgoing';
 import { CustomerType } from '../models/Customer';
 import { ProductDetails } from '../models/Product';
+import { buildCreateOrderBody } from '../helpers/buildCreateOrderBody';
+import { moneyAmount } from '../helpers/money';
+
 const jsonHeaders = { 'Content-Type': 'application/json' }
 
 async function fetcher<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -67,7 +70,7 @@ export function getEnabledProducts() {
 }
 
 export function createOrder(values: OrderFormValues) {
-  return fetcherJson('POST', '/api/orders', values)
+  return fetcherJson('POST', '/api/orders', buildCreateOrderBody(values))
 }
 
 export function getOrders(eventId: number) {
@@ -127,7 +130,15 @@ export function getDebits() {
 }
 
 export function payDebits(customerId: number, paidValue: number) {
-  return fetcherJson('PUT', `/api/debits/${customerId}/pay`, { paid_value: paidValue })
+  return fetcherJson('PUT', `/api/debits/${customerId}/pay`, { paid_value: moneyAmount(paidValue) })
+}
+
+export function applyCustomerCredit(customerId: number, amount: number) {
+  return fetcherJson('POST', `/api/credits/${customerId}/use`, { amount: moneyAmount(amount) })
+}
+
+export function zeroCustomerCredit(customerId: number) {
+  return fetcherJson('POST', `/api/credits/${customerId}/zero`, {})
 }
 
 export function payOrder(orderId: number) {

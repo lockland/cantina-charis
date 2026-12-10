@@ -1,10 +1,12 @@
-import { Box, Button, Group, Modal } from "@mantine/core"
+import { Box, Button, Stack } from "@mantine/core"
 import {
+  AppModal,
   AppSelect,
   CurrencyNumberInput,
+  ModalFooterActions,
+  appModalFieldStyles,
   useForm,
   useDisclosure,
-  useMediaQuery,
   showNotification,
 } from "../../../ui"
 import { RealIcon } from "./RealIcon"
@@ -25,7 +27,6 @@ function AddOutgoingModal() {
     })
   }, [])
 
-  const isMobile = useMediaQuery("(max-width: 787px)");
   const [opened, { open, close: closeModal }] = useDisclosure(false)
 
   const form = useForm({
@@ -59,51 +60,51 @@ function AddOutgoingModal() {
 
   return (
     <Box>
-      <Modal
+      <AppModal
         onClose={closeModal}
         opened={opened}
         title="Registar despesa"
-        fullScreen={isMobile}
-        transitionProps={{ transition: 'fade', duration: 200 }}
       >
         <form onSubmit={form.onSubmit(handleOnSubmit)} onReset={form.onReset}>
-          <AppSelect
-            size="md"
-            onCreate={(query) => {
-              const item: OutgoingOptionType = { value: query, label: query };
-              setOutgoingDescriptions((current: OutgoingOptionType[]) => [...current, item]);
-              return item;
-            }}
-
-            getCreateLabel={(query) => `+ Adicionar ${query}`}
-
-            data={outgoingDescriptions}
-            creatable
-            searchable
-            label="Selecione o fornecedor"
-            placeholder="Digite o nome do fornecedor"
-            required
-            {...form.getInputProps("outgoing_description")}
+          <Stack spacing="md">
+            <AppSelect
+              size="md"
+              styles={appModalFieldStyles}
+              onCreate={(query) => {
+                const item: OutgoingOptionType = { value: query, label: query };
+                setOutgoingDescriptions((current: OutgoingOptionType[]) => [...current, item]);
+                return item;
+              }}
+              getCreateLabel={(query) => `+ Adicionar ${query}`}
+              data={outgoingDescriptions}
+              creatable
+              searchable
+              label="Selecione o fornecedor"
+              placeholder="Digite o nome do fornecedor"
+              required
+              {...form.getInputProps("outgoing_description")}
+            />
+            <CurrencyNumberInput
+              size="md"
+              icon={<RealIcon />}
+              label="Valor"
+              required
+              placeholder="0"
+              styles={appModalFieldStyles}
+              {...form.getInputProps("outgoing_amount")}
+            />
+          </Stack>
+          <ModalFooterActions
+            onCancel={closeModal}
+            confirmLabel="Salvar"
+            cancelLabel="Voltar"
           />
-
-          <CurrencyNumberInput
-            size="lg"
-            icon={<RealIcon />}
-            label="Valor"
-            required
-            mt="md"
-            placeholder="0"
-            {...form.getInputProps("outgoing_amount")}
-          />
-          <Button size="lg" type="submit" fullWidth mt="md">Salvar</Button>
         </form>
-      </Modal>
+      </AppModal>
 
-      <Group position="right">
-        <Button size="md" my="md" bg="red" color="red" onClick={open} fullWidth={isMobile}>
-          Registrar despesa
-        </Button>
-      </Group>
+      <Button size="md" my="md" bg="red" color="red" onClick={open} fullWidth>
+        Registrar despesa
+      </Button>
     </Box>
   )
 }

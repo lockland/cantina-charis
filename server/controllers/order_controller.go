@@ -33,7 +33,10 @@ func (c *OrderController) CreateOrder(f fiber.Ctx) error {
 	order := payload.toOrder()
 	lines := payload.toOrderProducts()
 
-	err = c.orders.PlaceOrder(payload.CustomerName, &order, lines)
+	err = c.orders.PlaceRegisteredOrder(payload.CustomerName, &order, lines, service.RegisterPayment{
+		LeaveChangeAsCredit: payload.LeaveChangeAsCredit,
+		CashReceived:        payload.CustomerPaidValue,
+	})
 	if err != nil {
 		return respondPlaceOrderError(f, err)
 	}
@@ -113,12 +116,13 @@ func (c *OrderController) DeliveryOrder(f fiber.Ctx) error {
 }
 
 type createOrderPayload struct {
-	EventID           int             `json:"event_id"`
-	CustomerName      string          `json:"customer_name"`
-	CustomerPaidValue decimal.Decimal `json:"customer_paid_value"`
-	Observation       string          `json:"observation"`
-	OrderAmount       decimal.Decimal `json:"order_amount"`
-	Products          []createOrderProductPayload `json:"products"`
+	EventID             int                         `json:"event_id"`
+	CustomerName        string                      `json:"customer_name"`
+	CustomerPaidValue   decimal.Decimal             `json:"customer_paid_value"`
+	Observation         string                      `json:"observation"`
+	OrderAmount         decimal.Decimal             `json:"order_amount"`
+	LeaveChangeAsCredit bool                        `json:"leave_change_as_credit"`
+	Products            []createOrderProductPayload `json:"products"`
 }
 
 type createOrderProductPayload struct {
@@ -164,6 +168,11 @@ func respondPlaceOrderError(f fiber.Ctx, err error) error {
 	}
 	if errors.Is(err, service.ErrEventClosed) {
 		return respondEventClosedJSON(f)
+	}
+	if errors.Is(err, service.ErrChangeCreditWithoutChange) {
+		return f.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Para guardar troco como crédito, o valor pago precisa ser maior que o total do pedido.",
+		})
 	}
 	return f.Status(fiber.StatusBadRequest).SendString(err.Error())
 }

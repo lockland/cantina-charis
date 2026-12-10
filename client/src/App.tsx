@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import NavBar from "./components/navbar/NavBar";
 import { Container, Space } from '@mantine/core';
@@ -80,6 +80,7 @@ function App() {
                 <Route path="outgoings" element={<ReportOutgoingsPage />} />
               </Route>
               <Route path="/customers-debits" element={<Debits />} />
+              <Route path="/customers-credits" element={<Navigate to="/customers-debits" replace />} />
               <Route path="/settings" element={<Settings />} />
             </Routes>
           </ViewerRouteGuard>
