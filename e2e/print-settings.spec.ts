@@ -100,16 +100,21 @@ test.describe("Impressão via endpoint", () => {
       section.className = "order-ticket-print order-ticket-print--capture"
       section.innerHTML = "<p>COMANDA E2E</p>"
       document.body.appendChild(section)
-      const blob = await captureTicketAsPdf(section)
+      const capture = await captureTicketAsPdf(section)
       section.remove()
 
       const { printTicketDocument } = await import("/src/helpers/localPrinter.ts")
-      await printTicketDocument(blob, "pdf", {
-        printer: "PDF",
-        printerManufacturer: "Epson",
-        numberOfColumns: 48,
-        fontSize: 8,
-      })
+      await printTicketDocument(
+        capture.blob,
+        "pdf",
+        {
+          printer: "PDF",
+          printerManufacturer: "Epson",
+          numberOfColumns: 48,
+          fontSize: 8,
+        },
+        capture.pageHeightMm,
+      )
     })
 
     expect(printBody).toMatchObject({
@@ -121,6 +126,7 @@ test.describe("Impressão via endpoint", () => {
       },
       document: {
         contentType: "application/pdf",
+        pageHeightMm: expect.any(Number),
       },
     })
     const base64 = (printBody as { document: { base64: string } }).document.base64

@@ -113,7 +113,7 @@ A comanda do caixa usa o template da tela, vira PDF ou PNG no navegador e segue 
 
 Uma impressora térmica precisa estar no CUPS e o fabricante precisa ser um destes: Bematech, Brother, Daruma, Diebold, Elgin, Epson, Gainscha, Sweda ou Tanca. A impressora de nome `PDF` imprime o texto como documento. O registro de uma falha traz o erro e a impressora escolhida. O texto da comanda fica só no trabalho enviado à impressora.
 
-A comanda em PNG/PDF usa largura útil de **48 mm** (como `X48MMY297MM` no driver ZJ-58) e **203 dpi** no PNG. O serviço local envia `media=X48MMY297MM` e `print-scaling=fit` no `lp`, exceto na fila `PDF`. O modo `fit` preserva a proporção e evita que o PNG seja esticado até a altura inteira do papel. A impressão bruta também usa essa mídia em vez de um tamanho fixo de 80 mm. Se `lpoptions` estiver igual nas máquinas e o tamanho ainda divergir, compare `printer-type`, `diff` dos PPD em `/etc/cups/ppd/` e as versões de `cups` e `cups-filters`. Teste manual: `lp -d FILA -o media=X48MMY297MM -o document-format=image/png -o print-scaling=fit ./comanda.png`.
+A comanda em PNG/PDF usa largura útil de **48 mm** e **203 dpi** no PNG. O serviço local envia `print-scaling=fit` e, quando recebe a altura da página, seleciona mídia contínua `Custom.58x{altura}mm` (arredondada para cima), em vez de fixar o comprimento em 297 mm. Assim, PDFs e imagens mais compridos recebem papel suficiente sem reservar uma folha de 297 mm para cada comanda. Sem altura informada, mantém a mídia `X48MMY297MM` para compatibilidade. A impressão bruta usa essa mídia em vez de um tamanho fixo de 80 mm. Se `lpoptions` estiver igual nas máquinas e o tamanho ainda divergir, compare `printer-type`, `diff` dos PPD em `/etc/cups/ppd/` e as versões de `cups` e `cups-filters`.
 
 O dashboard, em `http://localhost:8501`, mostra o período escolhido na barra lateral. A janela começa em 90 dias e pode ir de 1 a 365. Os rankings começam com 10 itens e podem ir de 1 a 50. No alto estão o ticket médio, o lucro com a margem, o quanto ainda falta para cobrir a despesa e o valor em aberto. Abaixo ficam a margem mês a mês, a tendência de almoços contra a média de sete dias, o fluxo de receita, despesa e lucro, a composição dos almoços, a média por dia da semana, os clientes e os produtos que mais venderam, os pares de produtos que mais saem juntos e as cinco maiores despesas. Almoço, nessa conta, é o produto cujo nome contém "ala" ou "prato". O cliente e o produto de id `1` ficam de fora dos rankings. Uma despesa cuja descrição contém "retirada" fica de fora das cinco maiores.
 
@@ -193,7 +193,8 @@ Estas rotas ficam em `http://127.0.0.1:4013`. `GET /` responde que o serviço es
 {
   "document": {
     "contentType": "application/pdf",
-    "base64": "..."
+    "base64": "...",
+    "pageHeightMm": 78
   },
   "printerConfig": {
     "printer": "nome-no-cups",
@@ -205,3 +206,5 @@ Estas rotas ficam em `http://127.0.0.1:4013`. `GET /` responde que o serviço es
 ```
 
 Informe `invoice` **ou** `document`, não ambos. `printerConfig.printer` é obrigatório. Para `document`, `contentType` deve ser `application/pdf` ou `image/png`. Colunas e tamanho aceitam um número ou o mesmo número entre aspas. Sem esses campos, valem 48 colunas e tamanho 8. O intervalo é de 1 a 255 colunas e de 1 a 99 no tamanho. O nome da impressora precisa existir no CUPS. Quando o CUPS devolve o identificador do trabalho, a resposta inclui `jobId`.
+
+Para impressão térmica de documentos, `document.pageHeightMm` é opcional e informa a altura física da página. Quando presente, o serviço arredonda para cima e escolhe mídia contínua do tamanho necessário, até 3276 mm. Sem esse campo, usa o tamanho padrão de 297 mm.

@@ -79,7 +79,7 @@ func TestPrinterRoutesPrintDocument(t *testing.T) {
 	})
 
 	request := httptest.NewRequest(http.MethodPost, "/print", strings.NewReader(
-		`{"document":{"contentType":"application/pdf","base64":"JVBERi0xLjQK"},"printerConfig":{"printer":"PDF","printerManufacturer":"Epson","numberOfColumns":48,"fontSize":8}}`,
+		`{"document":{"contentType":"application/pdf","base64":"JVBERi0xLjQK","pageHeightMm":1200.5},"printerConfig":{"printer":"PDF","printerManufacturer":"Epson","numberOfColumns":48,"fontSize":8}}`,
 	))
 	request.Header.Set("Content-Type", "application/json")
 	printResponse, err := app.Test(request)
@@ -88,6 +88,7 @@ func TestPrinterRoutesPrintDocument(t *testing.T) {
 	require.NotNil(t, printed)
 	assert.Equal(t, "PDF", printed.PrinterName)
 	assert.Equal(t, "application/pdf", printed.ContentType)
+	assert.Equal(t, 1200.5, printed.PageHeightMM)
 	assert.Equal(t, []byte("%PDF-1.4\n"), printed.Document)
 }
 

@@ -106,7 +106,7 @@ export async function captureSampleTicketPdfBase64(): Promise<string> {
   const section = mountOrderTicketCaptureElement(buildSampleOrderTicket())
   document.body.appendChild(section)
   try {
-    const blob = await captureTicketAsPdf(section)
+    const { blob } = await captureTicketAsPdf(section)
     return await new Promise((resolve, reject) => {
       const reader = new FileReader()
       reader.onloadend = () => {

@@ -80,7 +80,7 @@ func TestSubmitDocumentUsesLP(t *testing.T) {
 	printer := newCupsPrinter(runner)
 	payload := []byte("%PDF-1.4")
 
-	jobID, err := printer.SubmitDocument("MPT2-USB", "application/pdf", payload)
+	jobID, err := printer.SubmitDocument("MPT2-USB", "application/pdf", 0, payload)
 
 	require.NoError(t, err)
 	assert.Equal(t, "PDF-9", jobID)
@@ -99,10 +99,31 @@ func TestSubmitDocumentSkipsScalingForPDFQueue(t *testing.T) {
 	runner := &fakeRunner{outputs: []string{"request id is PDF-1 (1 file(s))"}}
 	printer := newCupsPrinter(runner)
 
-	_, err := printer.SubmitDocument("PDF", "application/pdf", []byte("%PDF"))
+	_, err := printer.SubmitDocument("PDF", "application/pdf", 77, []byte("%PDF"))
 
 	require.NoError(t, err)
 	assert.NotContains(t, runner.calls[0].args, "print-scaling=fill")
+}
+
+func TestSubmitDocumentUsesCustomMediaHeight(t *testing.T) {
+	runner := &fakeRunner{outputs: []string{"request id is MPT2-USB-11 (1 file(s))"}}
+	printer := newCupsPrinter(runner)
+
+	_, err := printer.SubmitDocument("MPT2-USB", "application/pdf", 1200.5, []byte("%PDF"))
+
+	require.NoError(t, err)
+	assert.Contains(t, runner.calls[0].args, "media=Custom.58x1201mm")
+	assert.Contains(t, runner.calls[0].args, "print-scaling=fit")
+}
+
+func TestSubmitDocumentRejectsMediaHeightAboveDriverLimit(t *testing.T) {
+	runner := &fakeRunner{}
+	printer := newCupsPrinter(runner)
+
+	_, err := printer.SubmitDocument("MPT2-USB", "application/pdf", 3276.1, []byte("%PDF"))
+
+	require.ErrorContains(t, err, "limite de 3276 mm")
+	assert.Empty(t, runner.calls)
 }
 
 func TestSubmitTextUsesLPR(t *testing.T) {

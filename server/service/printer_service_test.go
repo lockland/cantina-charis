@@ -22,21 +22,22 @@ type textCall struct {
 }
 
 type documentCall struct {
-	printerName string
-	contentType string
-	payload     []byte
+	printerName  string
+	contentType  string
+	pageHeightMM float64
+	payload      []byte
 }
 
 type fakePrinterDevice struct {
-	names          []string
-	listErr        error
-	jobID          string
-	rawErr         error
-	textErr        error
-	documentErr    error
-	rawCalls       []rawCall
-	textCalls      []textCall
-	documentCalls  []documentCall
+	names         []string
+	listErr       error
+	jobID         string
+	rawErr        error
+	textErr       error
+	documentErr   error
+	rawCalls      []rawCall
+	textCalls     []textCall
+	documentCalls []documentCall
 }
 
 func (d *fakePrinterDevice) ListPrinterNames() ([]string, error) {
@@ -58,11 +59,12 @@ func (d *fakePrinterDevice) SubmitText(printerName, text string) error {
 	return d.textErr
 }
 
-func (d *fakePrinterDevice) SubmitDocument(printerName, contentType string, payload []byte) (string, error) {
+func (d *fakePrinterDevice) SubmitDocument(printerName, contentType string, pageHeightMM float64, payload []byte) (string, error) {
 	d.documentCalls = append(d.documentCalls, documentCall{
-		printerName: printerName,
-		contentType: contentType,
-		payload:     append([]byte(nil), payload...),
+		printerName:  printerName,
+		contentType:  contentType,
+		pageHeightMM: pageHeightMM,
+		payload:      append([]byte(nil), payload...),
 	})
 	return d.jobID, d.documentErr
 }
@@ -97,11 +99,12 @@ func TestPrintDocumentUsesSubmitDocument(t *testing.T) {
 	printer := NewPrinterService(device)
 
 	jobID, err := printer.Print(PrintRequest{
-		Document:    []byte("%PDF-1.4 test"),
-		ContentType: "application/pdf",
-		PrinterName: "PDF",
-		Columns:     48,
-		FontSize:    8,
+		Document:     []byte("%PDF-1.4 test"),
+		ContentType:  "application/pdf",
+		PageHeightMM: 1200.5,
+		PrinterName:  "PDF",
+		Columns:      48,
+		FontSize:     8,
 	})
 
 	require.NoError(t, err)
@@ -109,6 +112,7 @@ func TestPrintDocumentUsesSubmitDocument(t *testing.T) {
 	require.Len(t, device.documentCalls, 1)
 	assert.Equal(t, "PDF", device.documentCalls[0].printerName)
 	assert.Equal(t, "application/pdf", device.documentCalls[0].contentType)
+	assert.Equal(t, 1200.5, device.documentCalls[0].pageHeightMM)
 	assert.Empty(t, device.rawCalls)
 	assert.Empty(t, device.textCalls)
 }
@@ -147,6 +151,17 @@ func TestPrintRejectsUnknownPrinterAndInvalidSettings(t *testing.T) {
 	t.Run("invalid columns", func(t *testing.T) {
 		printer := NewPrinterService(&fakePrinterDevice{})
 		_, err := printer.Print(PrintRequest{Invoice: "COMANDA", PrinterName: "Epson", Manufacturer: "Epson", Columns: 256, FontSize: 8})
+		require.ErrorIs(t, err, ErrInvalidPrintRequest)
+	})
+
+	t.Run("invalid page height", func(t *testing.T) {
+		printer := NewPrinterService(&fakePrinterDevice{names: []string{"Epson"}})
+		_, err := printer.Print(PrintRequest{
+			Document:     []byte("%PDF-1.4"),
+			ContentType:  "application/pdf",
+			PageHeightMM: 3277,
+			PrinterName:  "Epson",
+		})
 		require.ErrorIs(t, err, ErrInvalidPrintRequest)
 	})
 }

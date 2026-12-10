@@ -7,7 +7,6 @@ import type { OrderTicket } from "./orderTicket"
 import { captureTicketBlob } from "./captureTicketBlob"
 import { printTicketDocument } from "./localPrinter"
 import { loadPrintSettings, printSettingsConfigured, type PrintSettings } from "./printSettingsStorage"
-import { waitForCaptureLayout } from "./ticketCapture"
 
 interface TicketMount {
   elementRef: RefObject<HTMLElement | null>
@@ -82,13 +81,19 @@ export async function runOrderTicketPrint(ticket: OrderTicket, settings?: PrintS
   const mount = mountTicketHost(ticket)
   try {
     mount.setMode("capture")
+    const { waitForCaptureLayout } = await import("./ticketCapture")
     await waitForCaptureLayout()
     const element = mount.elementRef.current
     if (!element) {
       throw new Error("Comanda não disponível para captura.")
     }
-    const blob = await captureTicketBlob(element, printSettings.documentFormat)
-    const result = await printTicketDocument(blob, printSettings.documentFormat, printSettings.printerConfig)
+    const capture = await captureTicketBlob(element, printSettings.documentFormat)
+    const result = await printTicketDocument(
+      capture.blob,
+      printSettings.documentFormat,
+      printSettings.printerConfig,
+      capture.pageHeightMm,
+    )
     notifications.show({
       color: "green",
       title: "Impressão",

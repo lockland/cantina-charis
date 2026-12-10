@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -11,7 +12,7 @@ type PrinterDevice interface {
 	ListPrinterNames() ([]string, error)
 	SubmitRaw(printerName string, columns, fontSize int, payload []byte) (jobID string, err error)
 	SubmitText(printerName, text string) error
-	SubmitDocument(printerName, contentType string, payload []byte) (jobID string, err error)
+	SubmitDocument(printerName, contentType string, pageHeightMM float64, payload []byte) (jobID string, err error)
 }
 
 // PrintRequest is the ticket a caller wants to print.
@@ -19,6 +20,7 @@ type PrintRequest struct {
 	Invoice      string
 	Document     []byte
 	ContentType  string
+	PageHeightMM float64
 	PrinterName  string
 	Manufacturer string
 	Columns      int
@@ -50,7 +52,7 @@ func (s *PrinterService) Print(request PrintRequest) (string, error) {
 		if err := s.requireInstalledPrinter(request.PrinterName); err != nil {
 			return "", err
 		}
-		return s.device.SubmitDocument(request.PrinterName, request.ContentType, request.Document)
+		return s.device.SubmitDocument(request.PrinterName, request.ContentType, request.PageHeightMM, request.Document)
 	}
 	if request.PrinterName == "PDF" {
 		return "", s.device.SubmitText(request.PrinterName, request.Invoice+"\n")
@@ -80,6 +82,9 @@ func (request PrintRequest) normalized() (PrintRequest, error) {
 	if hasDocument {
 		if len(request.Document) > maxDocumentBytes {
 			return PrintRequest{}, invalidPrintRequest("documento excede o tamanho máximo permitido")
+		}
+		if math.IsNaN(request.PageHeightMM) || math.IsInf(request.PageHeightMM, 0) || request.PageHeightMM < 0 || request.PageHeightMM > 3276 {
+			return PrintRequest{}, invalidPrintRequest("pageHeightMm deve estar entre 0 e 3276 mm")
 		}
 		switch request.ContentType {
 		case "application/pdf", "image/png":

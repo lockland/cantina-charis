@@ -46,6 +46,7 @@ export async function printTicketDocument(
   blob: Blob,
   documentFormat: DocumentFormat,
   printerConfig: PrinterConfig,
+  pageHeightMm?: number,
 ): Promise<{ jobId?: string; message: string }> {
   const base64 = await blobToBase64(blob)
   const response = await fetch(`${localPrinterBaseUrl()}/print`, {
@@ -55,6 +56,7 @@ export async function printTicketDocument(
       document: {
         contentType: contentTypeForFormat(documentFormat),
         base64,
+        pageHeightMm,
       },
       printerConfig: {
         printer: printerConfig.printer,

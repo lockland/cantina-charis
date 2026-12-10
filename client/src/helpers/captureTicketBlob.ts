@@ -1,9 +1,9 @@
 import type { DocumentFormat } from "./printSettingsStorage"
-import { captureTicketAsPdf, captureTicketAsPng } from "./ticketCapture"
 
 export async function captureTicketBlob(
   element: HTMLElement,
   documentFormat: DocumentFormat,
-): Promise<Blob> {
+): Promise<import("./ticketCapture").TicketCapture> {
+  const { captureTicketAsPdf, captureTicketAsPng } = await import("./ticketCapture")
   return documentFormat === "png" ? captureTicketAsPng(element) : captureTicketAsPdf(element)
 }

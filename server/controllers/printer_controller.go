@@ -56,10 +56,11 @@ func (c *PrinterController) GetPrinters(ctx fiber.Ctx) error {
 }
 
 type printRequest struct {
-	Invoice       string `json:"invoice"`
-	Document      *struct {
-		ContentType string `json:"contentType"`
-		Base64      string `json:"base64"`
+	Invoice  string `json:"invoice"`
+	Document *struct {
+		ContentType  string  `json:"contentType"`
+		Base64       string  `json:"base64"`
+		PageHeightMM float64 `json:"pageHeightMm"`
 	} `json:"document"`
 	PrinterConfig struct {
 		Printer             string     `json:"printer"`
@@ -86,6 +87,7 @@ func (request printRequest) toPrintRequest() (service.PrintRequest, error) {
 	}
 	result.Document = decoded
 	result.ContentType = strings.TrimSpace(request.Document.ContentType)
+	result.PageHeightMM = request.Document.PageHeightMM
 	return result, nil
 }
 

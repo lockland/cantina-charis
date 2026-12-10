@@ -1,5 +1,4 @@
 import html2canvas from "html2canvas"
-import { jsPDF } from "jspdf"
 import {
   setPngPixelsPerMeter,
   THERMAL_CAPTURE_DPI,
@@ -9,6 +8,11 @@ import {
 
 export { TICKET_CAPTURE_WIDTH_PX, TICKET_PRINTABLE_WIDTH_MM as TICKET_PAGE_WIDTH_MM }
 
+export interface TicketCapture {
+  blob: Blob
+  pageHeightMm: number
+}
+
 export async function waitForCaptureLayout(): Promise<void> {
   if (typeof document !== "undefined" && document.fonts?.ready) {
     await document.fonts.ready
@@ -16,7 +20,7 @@ export async function waitForCaptureLayout(): Promise<void> {
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 }
 
-export async function captureTicketAsPng(element: HTMLElement): Promise<Blob> {
+export async function captureTicketAsPng(element: HTMLElement): Promise<TicketCapture> {
   await waitForCaptureLayout()
   const layoutWidthPx = element.offsetWidth
   const scale =
@@ -27,7 +31,10 @@ export async function captureTicketAsPng(element: HTMLElement): Promise<Blob> {
     logging: false,
     useCORS: true,
   })
-  return new Promise((resolve, reject) => {
+  if (canvas.width === 0 || canvas.height === 0) {
+    throw new Error("Não foi possível gerar a imagem da comanda.")
+  }
+  return new Promise<TicketCapture>((resolve, reject) => {
     canvas.toBlob(async (blob: Blob | null) => {
       if (!blob) {
         reject(new Error("Não foi possível gerar a imagem da comanda."))
@@ -37,7 +44,10 @@ export async function captureTicketAsPng(element: HTMLElement): Promise<Blob> {
         const pixelsPerMeter = Math.round(THERMAL_CAPTURE_DPI / 0.0254)
         const buffer = await blob.arrayBuffer()
         const withResolution = setPngPixelsPerMeter(new Uint8Array(buffer), pixelsPerMeter)
-        resolve(new Blob([withResolution], { type: "image/png" }))
+        resolve({
+          blob: new Blob([withResolution], { type: "image/png" }),
+          pageHeightMm: (canvas.height / canvas.width) * TICKET_PRINTABLE_WIDTH_MM,
+        })
       } catch (error) {
         reject(error instanceof Error ? error : new Error("Falha ao definir resolução do PNG."))
       }
@@ -45,8 +55,8 @@ export async function captureTicketAsPng(element: HTMLElement): Promise<Blob> {
   })
 }
 
-export async function captureTicketAsPdf(element: HTMLElement): Promise<Blob> {
-  const pngBlob = await captureTicketAsPng(element)
+export async function captureTicketAsPdf(element: HTMLElement): Promise<TicketCapture> {
+  const capture = await captureTicketAsPng(element)
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onloadend = () => {
@@ -57,24 +67,18 @@ export async function captureTicketAsPdf(element: HTMLElement): Promise<Blob> {
       resolve(reader.result)
     }
     reader.onerror = () => reject(reader.error ?? new Error("Falha ao preparar o PDF."))
-    reader.readAsDataURL(pngBlob)
-  })
-
-  const image = new Image()
-  await new Promise<void>((resolve, reject) => {
-    image.onload = () => resolve()
-    image.onerror = () => reject(new Error("Falha ao montar o PDF."))
-    image.src = dataUrl
+    reader.readAsDataURL(capture.blob)
   })
 
   const widthMm = TICKET_PRINTABLE_WIDTH_MM
-  const heightMm = (image.height / image.width) * widthMm
+  const pageHeightMm = Math.max(capture.pageHeightMm, 20)
+  const { jsPDF } = await import("jspdf")
   const pdf = new jsPDF({
     orientation: "portrait",
     unit: "mm",
-    format: [widthMm, Math.max(heightMm, 20)],
+    format: [widthMm, pageHeightMm],
     compress: true,
   })
-  pdf.addImage(dataUrl, "PNG", 0, 0, widthMm, heightMm, undefined, "FAST")
-  return pdf.output("blob")
+  pdf.addImage(dataUrl, "PNG", 0, 0, widthMm, capture.pageHeightMm, undefined, "FAST")
+  return { blob: pdf.output("blob"), pageHeightMm }
 }
