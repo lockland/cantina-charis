@@ -1,0 +1,11 @@
+{
+  "name": "cantina-charis",
+  "private": true,
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report e2e/report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}

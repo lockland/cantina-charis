@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -11,11 +12,15 @@ type PrinterDevice interface {
 	ListPrinterNames() ([]string, error)
 	SubmitRaw(printerName string, columns, fontSize int, payload []byte) (jobID string, err error)
 	SubmitText(printerName, text string) error
+	SubmitDocument(printerName, contentType string, pageHeightMM float64, payload []byte) (jobID string, err error)
 }
 
 // PrintRequest is the ticket a caller wants to print.
 type PrintRequest struct {
 	Invoice      string
+	Document     []byte
+	ContentType  string
+	PageHeightMM float64
 	PrinterName  string
 	Manufacturer string
 	Columns      int
@@ -37,11 +42,17 @@ func (s *PrinterService) ListPrinters() ([]string, error) {
 	return s.device.ListPrinterNames()
 }
 
-// Print sends the invoice to the named printer. The printer "PDF" receives plain text; the others receive a thermal ticket.
+// Print sends an invoice or a document to the named printer.
 func (s *PrinterService) Print(request PrintRequest) (string, error) {
 	request, err := request.normalized()
 	if err != nil {
 		return "", err
+	}
+	if len(request.Document) > 0 {
+		if err := s.requireInstalledPrinter(request.PrinterName); err != nil {
+			return "", err
+		}
+		return s.device.SubmitDocument(request.PrinterName, request.ContentType, request.PageHeightMM, request.Document)
 	}
 	if request.PrinterName == "PDF" {
 		return "", s.device.SubmitText(request.PrinterName, request.Invoice+"\n")
@@ -57,9 +68,29 @@ func (s *PrinterService) Print(request PrintRequest) (string, error) {
 	return s.device.SubmitRaw(request.PrinterName, request.Columns, request.FontSize, ticket)
 }
 
+const maxDocumentBytes = 5 * 1024 * 1024
+
 func (request PrintRequest) normalized() (PrintRequest, error) {
-	if strings.TrimSpace(request.Invoice) == "" {
-		return PrintRequest{}, invalidPrintRequest("o campo invoice é obrigatório")
+	hasInvoice := strings.TrimSpace(request.Invoice) != ""
+	hasDocument := len(request.Document) > 0
+	if hasInvoice && hasDocument {
+		return PrintRequest{}, invalidPrintRequest("informe invoice ou document, não ambos")
+	}
+	if !hasInvoice && !hasDocument {
+		return PrintRequest{}, invalidPrintRequest("invoice ou document é obrigatório")
+	}
+	if hasDocument {
+		if len(request.Document) > maxDocumentBytes {
+			return PrintRequest{}, invalidPrintRequest("documento excede o tamanho máximo permitido")
+		}
+		if math.IsNaN(request.PageHeightMM) || math.IsInf(request.PageHeightMM, 0) || request.PageHeightMM < 0 || request.PageHeightMM > 3276 {
+			return PrintRequest{}, invalidPrintRequest("pageHeightMm deve estar entre 0 e 3276 mm")
+		}
+		switch request.ContentType {
+		case "application/pdf", "image/png":
+		default:
+			return PrintRequest{}, invalidPrintRequest("contentType deve ser application/pdf ou image/png")
+		}
 	}
 	if strings.TrimSpace(request.PrinterName) == "" {
 		return PrintRequest{}, invalidPrintRequest("o campo printer é obrigatório")

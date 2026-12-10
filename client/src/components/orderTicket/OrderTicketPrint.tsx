@@ -1,11 +1,14 @@
 import { Stack, Text } from "@mantine/core"
+import { forwardRef } from "react"
 import { observationLinesForPrint } from "../../helpers/observationPrintLines"
 import type { OrderTicket } from "../../helpers/orderTicket"
 import "./OrderTicketPrint.css"
 
+export type OrderTicketPrintMode = "hidden" | "print" | "capture"
+
 interface OrderTicketPrintProps {
   ticket: OrderTicket
-  active: boolean
+  mode: OrderTicketPrintMode
 }
 
 function TicketDivider() {
@@ -21,12 +24,24 @@ function printedObservations(ticket: OrderTicket) {
     .filter((observation) => observation.lines.length > 0)
 }
 
-export function OrderTicketPrint({ ticket, active }: OrderTicketPrintProps) {
-  const className = active ? "order-ticket-print order-ticket-print--active" : "order-ticket-print"
+function ticketClassName(mode: OrderTicketPrintMode): string {
+  if (mode === "print") {
+    return "order-ticket-print order-ticket-print--active"
+  }
+  if (mode === "capture") {
+    return "order-ticket-print order-ticket-print--capture"
+  }
+  return "order-ticket-print"
+}
+
+export const OrderTicketPrint = forwardRef<HTMLElement, OrderTicketPrintProps>(function OrderTicketPrint(
+  { ticket, mode },
+  ref,
+) {
   const observations = printedObservations(ticket)
 
   return (
-    <section className={className} aria-hidden={!active}>
+    <section ref={ref} className={ticketClassName(mode)} aria-hidden={mode === "hidden"}>
       <header className="order-ticket-print__header">
         <Text component="h1" className="order-ticket-print__title">
           COMANDA
@@ -98,4 +113,4 @@ export function OrderTicketPrint({ ticket, active }: OrderTicketPrintProps) {
       </div>
     </section>
   )
-}
+})

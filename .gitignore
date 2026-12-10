@@ -8,3 +8,9 @@ server/*.db
 server/server.exe
 .~*
 
+node_modules/
+package-lock.json
+e2e/test-results/
+e2e/report/
+e2e/artifacts/*.pdf
+

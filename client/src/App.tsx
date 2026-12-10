@@ -1,23 +1,24 @@
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import NavBar from "./components/navbar/NavBar";
-import Products from "./components/pages/products/Products";
-import Orders from './components/pages/orders/Orders';
-import ReportsLayout from './components/pages/reports/ReportsLayout';
-import ReportsIndex from './components/pages/reports/ReportsIndex';
-import ReportSummaryPage from './components/pages/reports/ReportSummaryPage';
-import ReportBalancePage from './components/pages/reports/ReportBalancePage';
-import ReportConsumptionByCustomerPage from './components/pages/reports/ReportPaymentsByCustomerPage';
-import ReportSoldProductsPage from './components/pages/reports/ReportSoldProductsPage';
-import ReportOutgoingsPage from './components/pages/reports/ReportOutgoingsPage';
-import Debits from './components/pages/debits/Debits';
-import Home from './components/pages/home/Home';
 import { Container, Space } from '@mantine/core';
-
 import { useSession } from "./hooks/useSession"
-import { useEffect } from 'react';
 import { getAuthMe, getOpenEvent } from './hooks/useAPI';
 import Event from './models/Event';
+
+const Products = lazy(() => import("./components/pages/products/Products"));
+const Orders = lazy(() => import('./components/pages/orders/Orders'));
+const ReportsLayout = lazy(() => import('./components/pages/reports/ReportsLayout'));
+const ReportsIndex = lazy(() => import('./components/pages/reports/ReportsIndex'));
+const ReportSummaryPage = lazy(() => import('./components/pages/reports/ReportSummaryPage'));
+const ReportBalancePage = lazy(() => import('./components/pages/reports/ReportBalancePage'));
+const ReportConsumptionByCustomerPage = lazy(() => import('./components/pages/reports/ReportPaymentsByCustomerPage'));
+const ReportSoldProductsPage = lazy(() => import('./components/pages/reports/ReportSoldProductsPage'));
+const ReportOutgoingsPage = lazy(() => import('./components/pages/reports/ReportOutgoingsPage'));
+const Debits = lazy(() => import('./components/pages/debits/Debits'));
+const Home = lazy(() => import('./components/pages/home/Home'));
+const Settings = lazy(() => import('./components/pages/settings/Settings'));
 
 function ViewerRouteGuard({ children }: { children: React.ReactNode }) {
   const { role } = useSession()
@@ -64,22 +65,25 @@ function App() {
       </Container>
       <Space h="md" />
       <Container maw={maw}>
-        <ViewerRouteGuard>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/products" element={<Products />} />
-            <Route path="/orders" element={<Orders />} />
-            <Route path="/reports" element={<ReportsLayout />}>
-              <Route index element={<ReportsIndex />} />
-              <Route path="summary" element={<ReportSummaryPage />} />
-              <Route path="balance" element={<ReportBalancePage />} />
-              <Route path="consumption-by-customer" element={<ReportConsumptionByCustomerPage />} />
-              <Route path="sold-products" element={<ReportSoldProductsPage />} />
-              <Route path="outgoings" element={<ReportOutgoingsPage />} />
-            </Route>
-            <Route path="/customers-debits" element={<Debits />} />
-          </Routes>
-        </ViewerRouteGuard>
+        <Suspense fallback={null}>
+          <ViewerRouteGuard>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/products" element={<Products />} />
+              <Route path="/orders" element={<Orders />} />
+              <Route path="/reports" element={<ReportsLayout />}>
+                <Route index element={<ReportsIndex />} />
+                <Route path="summary" element={<ReportSummaryPage />} />
+                <Route path="balance" element={<ReportBalancePage />} />
+                <Route path="consumption-by-customer" element={<ReportConsumptionByCustomerPage />} />
+                <Route path="sold-products" element={<ReportSoldProductsPage />} />
+                <Route path="outgoings" element={<ReportOutgoingsPage />} />
+              </Route>
+              <Route path="/customers-debits" element={<Debits />} />
+              <Route path="/settings" element={<Settings />} />
+            </Routes>
+          </ViewerRouteGuard>
+        </Suspense>
       </Container>
     </BrowserRouter>
   )

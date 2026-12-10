@@ -40,6 +40,9 @@ function NavBar({ maw }: NavBarProps) {
                 <li>
                   <NavLink to="/reports">Relatórios</NavLink>
                 </li>
+                <li>
+                  <NavLink to="/settings">Configurações</NavLink>
+                </li>
               </>
             )}
           </ul>

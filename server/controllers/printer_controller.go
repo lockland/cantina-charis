@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,7 +15,7 @@ import (
 )
 
 // printerAPIVersion is the version the local printer client reads on every response.
-const printerAPIVersion = "0.0.1"
+const printerAPIVersion = "0.0.2"
 
 type printerUseCase interface {
 	ListPrinters() ([]string, error)
@@ -55,7 +56,12 @@ func (c *PrinterController) GetPrinters(ctx fiber.Ctx) error {
 }
 
 type printRequest struct {
-	Invoice       string `json:"invoice"`
+	Invoice  string `json:"invoice"`
+	Document *struct {
+		ContentType  string  `json:"contentType"`
+		Base64       string  `json:"base64"`
+		PageHeightMM float64 `json:"pageHeightMm"`
+	} `json:"document"`
 	PrinterConfig struct {
 		Printer             string     `json:"printer"`
 		PrinterManufacturer string     `json:"printerManufacturer"`
@@ -64,14 +70,25 @@ type printRequest struct {
 	} `json:"printerConfig"`
 }
 
-func (request printRequest) toPrintRequest() service.PrintRequest {
-	return service.PrintRequest{
+func (request printRequest) toPrintRequest() (service.PrintRequest, error) {
+	result := service.PrintRequest{
 		Invoice:      request.Invoice,
 		PrinterName:  request.PrinterConfig.Printer,
 		Manufacturer: request.PrinterConfig.PrinterManufacturer,
 		Columns:      int(request.PrinterConfig.NumberOfColumns),
 		FontSize:     int(request.PrinterConfig.FontSize),
 	}
+	if request.Document == nil {
+		return result, nil
+	}
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(request.Document.Base64))
+	if err != nil {
+		return service.PrintRequest{}, fmt.Errorf("base64 do document inválido: %w", err)
+	}
+	result.Document = decoded
+	result.ContentType = strings.TrimSpace(request.Document.ContentType)
+	result.PageHeightMM = request.Document.PageHeightMM
+	return result, nil
 }
 
 type requestInt int
@@ -114,18 +131,35 @@ func (c *PrinterController) Print(ctx fiber.Ctx) error {
 			"version": printerAPIVersion,
 		})
 	}
-	if request.Invoice == "" || request.PrinterConfig.Printer == "" {
+	hasInvoice := strings.TrimSpace(request.Invoice) != ""
+	hasDocument := request.Document != nil && strings.TrimSpace(request.Document.Base64) != ""
+	if request.PrinterConfig.Printer == "" || (!hasInvoice && !hasDocument) {
 		slog.Warn("printer request rejected",
 			"remote_addr", ctx.IP(),
 			"reason", "missing_required_fields",
 		)
 		return ctx.Status(http.StatusBadRequest).JSON(fiber.Map{
-			"message": "invoice e printerConfig.printer são obrigatórios.",
+			"message": "invoice ou document, e printerConfig.printer, são obrigatórios.",
+			"version": printerAPIVersion,
+		})
+	}
+	if hasInvoice && hasDocument {
+		return ctx.Status(http.StatusBadRequest).JSON(fiber.Map{
+			"message": "informe invoice ou document, não ambos.",
 			"version": printerAPIVersion,
 		})
 	}
 
-	jobID, err := c.printer.Print(request.toPrintRequest())
+	printRequestPayload, err := request.toPrintRequest()
+	if err != nil {
+		return ctx.Status(http.StatusBadRequest).JSON(fiber.Map{
+			"message": "documento inválido.",
+			"detail":  err.Error(),
+			"version": printerAPIVersion,
+		})
+	}
+
+	jobID, err := c.printer.Print(printRequestPayload)
 	if err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, service.ErrInvalidPrintRequest) {
