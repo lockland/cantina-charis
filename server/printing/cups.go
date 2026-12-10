@@ -51,6 +51,7 @@ func (p *CupsPrinter) SubmitDocument(printerName, contentType string, payload []
 	if strings.TrimSpace(contentType) != "" {
 		args = append(args, "-o", "document-format="+contentType)
 	}
+	args = append(args, documentScalingOptions(printerName)...)
 	args = append(args, "-")
 	output, err := p.runner.Run("lp", args, payload)
 	if err != nil {
@@ -85,6 +86,16 @@ func (p *CupsPrinter) SubmitRaw(printerName string, columns, fontSize int, paylo
 		return "", fmt.Errorf("enviar impressão para CUPS: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	return jobIDFromLPOutput(output), nil
+}
+
+func documentScalingOptions(printerName string) []string {
+	if printerName == "PDF" {
+		return nil
+	}
+	return []string{
+		"-o", "print-scaling=fill",
+		"-o", "fit-to-page",
+	}
 }
 
 func printerNames(output []byte) []string {

@@ -1,8 +1,13 @@
 import html2canvas from "html2canvas"
 import { jsPDF } from "jspdf"
+import {
+  setPngPixelsPerMeter,
+  THERMAL_CAPTURE_DPI,
+  TICKET_CAPTURE_WIDTH_PX,
+  TICKET_PRINTABLE_WIDTH_MM,
+} from "./pngSetResolution"
 
-/** 48mm content width at ~203dpi — matches thermal ticket layout. */
-export const TICKET_CAPTURE_WIDTH_PX = 384
+export { TICKET_CAPTURE_WIDTH_PX, TICKET_PRINTABLE_WIDTH_MM as TICKET_PAGE_WIDTH_MM }
 
 export async function waitForCaptureLayout(): Promise<void> {
   if (typeof document !== "undefined" && document.fonts?.ready) {
@@ -13,19 +18,29 @@ export async function waitForCaptureLayout(): Promise<void> {
 
 export async function captureTicketAsPng(element: HTMLElement): Promise<Blob> {
   await waitForCaptureLayout()
+  const layoutWidthPx = element.offsetWidth
+  const scale =
+    layoutWidthPx > 0 ? Math.max(TICKET_CAPTURE_WIDTH_PX / layoutWidthPx, 1) : 1
   const canvas = await html2canvas(element, {
-    scale: 1,
+    scale,
     backgroundColor: "#ffffff",
     logging: false,
     useCORS: true,
   })
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
+    canvas.toBlob(async (blob) => {
       if (!blob) {
         reject(new Error("Não foi possível gerar a imagem da comanda."))
         return
       }
-      resolve(blob)
+      try {
+        const pixelsPerMeter = Math.round(THERMAL_CAPTURE_DPI / 0.0254)
+        const buffer = await blob.arrayBuffer()
+        const withResolution = setPngPixelsPerMeter(new Uint8Array(buffer), pixelsPerMeter)
+        resolve(new Blob([withResolution], { type: "image/png" }))
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error("Falha ao definir resolução do PNG."))
+      }
     }, "image/png")
   })
 }
@@ -52,13 +67,14 @@ export async function captureTicketAsPdf(element: HTMLElement): Promise<Blob> {
     image.src = dataUrl
   })
 
-  const widthMm = 48
+  const widthMm = TICKET_PRINTABLE_WIDTH_MM
   const heightMm = (image.height / image.width) * widthMm
   const pdf = new jsPDF({
     orientation: "portrait",
     unit: "mm",
     format: [widthMm, Math.max(heightMm, 20)],
+    compress: true,
   })
-  pdf.addImage(dataUrl, "PNG", 0, 0, widthMm, heightMm)
+  pdf.addImage(dataUrl, "PNG", 0, 0, widthMm, heightMm, undefined, "FAST")
   return pdf.output("blob")
 }

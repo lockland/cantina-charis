@@ -78,15 +78,26 @@ func TestSubmitDocumentUsesLP(t *testing.T) {
 	printer := newCupsPrinter(runner)
 	payload := []byte("%PDF-1.4")
 
-	jobID, err := printer.SubmitDocument("PDF", "application/pdf", payload)
+	jobID, err := printer.SubmitDocument("MPT2-USB", "application/pdf", payload)
 
 	require.NoError(t, err)
 	assert.Equal(t, "PDF-9", jobID)
 	require.Len(t, runner.calls, 1)
 	assert.Equal(t, "lp", runner.calls[0].name)
 	assert.Contains(t, runner.calls[0].args, "document-format=application/pdf")
+	assert.Contains(t, runner.calls[0].args, "print-scaling=fill")
 	assert.NotContains(t, runner.calls[0].args, "raw")
 	assert.Equal(t, payload, runner.calls[0].stdin)
+}
+
+func TestSubmitDocumentSkipsScalingForPDFQueue(t *testing.T) {
+	runner := &fakeRunner{outputs: []string{"request id is PDF-1 (1 file(s))"}}
+	printer := newCupsPrinter(runner)
+
+	_, err := printer.SubmitDocument("PDF", "application/pdf", []byte("%PDF"))
+
+	require.NoError(t, err)
+	assert.NotContains(t, runner.calls[0].args, "print-scaling=fill")
 }
 
 func TestSubmitTextUsesLPR(t *testing.T) {

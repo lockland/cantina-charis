@@ -113,6 +113,8 @@ A comanda do caixa usa o template da tela, vira PDF ou PNG no navegador e segue 
 
 Uma impressora térmica precisa estar no CUPS e o fabricante precisa ser um destes: Bematech, Brother, Daruma, Diebold, Elgin, Epson, Gainscha, Sweda ou Tanca. A impressora de nome `PDF` imprime o texto como documento. O registro de uma falha traz o erro e a impressora escolhida. O texto da comanda fica só no trabalho enviado à impressora.
 
+A comanda em PNG/PDF usa largura útil de **48 mm** (como `X48MMY297MM` no driver ZJ-58) e **203 dpi** no PNG. O serviço local envia `print-scaling=fill` e `fit-to-page` no `lp`, exceto na fila `PDF`. Se `lpoptions` estiver igual nas máquinas e o tamanho ainda divergir, compare `printer-type`, `diff` dos PPD em `/etc/cups/ppd/` e as versões de `cups` e `cups-filters`. Teste manual: `lp -d FILA -o document-format=image/png -o print-scaling=fill -o fit-to-page ./comanda.png`.
+
 O dashboard, em `http://localhost:8501`, mostra o período escolhido na barra lateral. A janela começa em 90 dias e pode ir de 1 a 365. Os rankings começam com 10 itens e podem ir de 1 a 50. No alto estão o ticket médio, o lucro com a margem, o quanto ainda falta para cobrir a despesa e o valor em aberto. Abaixo ficam a margem mês a mês, a tendência de almoços contra a média de sete dias, o fluxo de receita, despesa e lucro, a composição dos almoços, a média por dia da semana, os clientes e os produtos que mais venderam, os pares de produtos que mais saem juntos e as cinco maiores despesas. Almoço, nessa conta, é o produto cujo nome contém "ala" ou "prato". O cliente e o produto de id `1` ficam de fora dos rankings. Uma despesa cuja descrição contém "retirada" fica de fora das cinco maiores.
 
 ## API

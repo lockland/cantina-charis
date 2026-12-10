@@ -9,7 +9,7 @@
   display: block !important;
   box-sizing: border-box;
   width: 48mm;
-  padding: 0 2mm;
+  padding: 0;
   background-color: #fff;
   color: #000;
   font-family: Arial, sans-serif;
@@ -141,7 +141,7 @@
     display: block !important;
     box-sizing: border-box;
     width: 48mm;
-    padding: 0 2mm;
+    padding: 0;
     background-color: transparent !important;
     color: #000;
     font-family: Arial, sans-serif;
