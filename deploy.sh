@@ -52,8 +52,6 @@ install_app() {
   mkdir -p "$HOME/cantina-charis" "$HOME/.config/systemd/user"
   rm -rf "$HOME/cantina-charis/cantina-charis" "$HOME/cantina-charis/views"
   cp -a dist/. "$HOME/cantina-charis/"
-  mkdir -p "$HOME/cantina-charis/reports"
-  rsync -a --exclude venv --exclude '__pycache__' reports/. "$HOME/cantina-charis/reports/"
 
   ensure_service_env "$HOME/cantina-charis/cantina.env"
   write_service_unit "$HOME/.config/systemd/user/cantina-charis.service"

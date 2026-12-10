@@ -4,7 +4,7 @@ O dashboard lê o banco da aplicação em `%h/cantina-charis/cantina.db`. `%h` �
 
 ## Instalação
 
-É preciso Python 3.8+ com o módulo `venv`. O `deploy.sh` copia esta pasta para `%h/cantina-charis/reports`. Depois do deploy, a partir do repositório ou de `%h/cantina-charis/reports`:
+É preciso Python 3.8+ com o módulo `venv`. A partir da pasta `reports` no repositório (ou depois que o instalador já tiver copiado os arquivos para `%h/cantina-charis/reports`):
 
 ```bash
 bash install.sh

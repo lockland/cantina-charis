@@ -41,13 +41,13 @@ journalctl --user -u cantina-charis -n 50 --no-pager
 
 ### Dashboard
 
-O painel da pasta `reports` é outra leitura do mesmo movimento, no Streamlit, na porta `8501`. Ele usa o banco `%h/cantina-charis/cantina.db`. O `deploy.sh` copia o código do dashboard para `%h/cantina-charis/reports`. A instalação pede Python 3.8 ou mais novo, com o módulo `venv`:
+O painel da pasta `reports` é outra leitura do mesmo movimento, no Streamlit, na porta `8501`. Ele usa o banco `%h/cantina-charis/cantina.db`. A instalação pede Python 3.8 ou mais novo, com o módulo `venv`:
 
 ```bash
 bash reports/install.sh
 ```
 
-O instalador grava o painel em `%h/cantina-charis/reports`, cria o ambiente virtual ali, instala o que o painel precisa, grava o serviço `cantina-dashboard` no systemd do usuário e o inicia. O passo a passo está em `reports/README.md`. Abrir o `app.py` à mão, fora do serviço, lê `cantina-dev.db` na pasta corrente.
+O `install.sh` copia o código do dashboard para `%h/cantina-charis/reports`, cria o ambiente virtual ali, instala o que o painel precisa, grava o serviço `cantina-dashboard` no systemd do usuário e o inicia. O passo a passo está em `reports/README.md`. Abrir o `app.py` à mão, fora do serviço, lê `cantina-dev.db` na pasta corrente.
 
 ## Acesso
 
