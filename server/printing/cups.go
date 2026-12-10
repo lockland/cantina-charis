@@ -74,7 +74,7 @@ func (p *CupsPrinter) SubmitRaw(printerName string, columns, fontSize int, paylo
 	args := []string{
 		"-d", printerName,
 		"-o", "raw",
-		"-o", "media=Custom.80x210mm",
+		"-o", "media=X48MMY297MM",
 		"-o", "columns=" + strconv.Itoa(columns),
 		"-o", "cpi=" + strconv.Itoa(fontSize),
 		"-o", "lpi=6",
@@ -93,8 +93,8 @@ func documentScalingOptions(printerName string) []string {
 		return nil
 	}
 	return []string{
-		"-o", "print-scaling=fill",
-		"-o", "fit-to-page",
+		"-o", "media=X48MMY297MM",
+		"-o", "print-scaling=fit",
 	}
 }
 
