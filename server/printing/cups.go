@@ -3,6 +3,7 @@ package printing
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"strconv"
@@ -45,6 +46,25 @@ func (p *CupsPrinter) ListPrinterNames() ([]string, error) {
 	return printerNames(output), nil
 }
 
+// SubmitDocument sends a PDF or image with lp as a normal print job (not raw ESC/POS).
+func (p *CupsPrinter) SubmitDocument(printerName, contentType string, pageHeightMM float64, payload []byte) (string, error) {
+	args := []string{"-d", printerName}
+	if strings.TrimSpace(contentType) != "" {
+		args = append(args, "-o", "document-format="+contentType)
+	}
+	scalingOptions, err := documentScalingOptions(printerName, pageHeightMM)
+	if err != nil {
+		return "", err
+	}
+	args = append(args, scalingOptions...)
+	args = append(args, "-")
+	output, err := p.runner.Run("lp", args, payload)
+	if err != nil {
+		return "", fmt.Errorf("imprimir documento: %w: %s", err, strings.TrimSpace(string(output)))
+	}
+	return jobIDFromLPOutput(output), nil
+}
+
 // SubmitText sends a plain-text document with lpr. The print use case uses this for the printer named PDF.
 func (p *CupsPrinter) SubmitText(printerName, text string) error {
 	output, err := p.runner.Run("lpr", []string{"-P", printerName}, []byte(text))
@@ -59,7 +79,7 @@ func (p *CupsPrinter) SubmitRaw(printerName string, columns, fontSize int, paylo
 	args := []string{
 		"-d", printerName,
 		"-o", "raw",
-		"-o", "media=Custom.80x210mm",
+		"-o", "media=X48MMY297MM",
 		"-o", "columns=" + strconv.Itoa(columns),
 		"-o", "cpi=" + strconv.Itoa(fontSize),
 		"-o", "lpi=6",
@@ -71,6 +91,30 @@ func (p *CupsPrinter) SubmitRaw(printerName string, columns, fontSize int, paylo
 		return "", fmt.Errorf("enviar impressão para CUPS: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	return jobIDFromLPOutput(output), nil
+}
+
+func documentScalingOptions(printerName string, pageHeightMM float64) ([]string, error) {
+	if printerName == "PDF" {
+		return nil, nil
+	}
+	if math.IsNaN(pageHeightMM) || math.IsInf(pageHeightMM, 0) || pageHeightMM < 0 {
+		return nil, fmt.Errorf("altura de página inválida")
+	}
+	media := "X48MMY297MM"
+	if pageHeightMM > 0 {
+		pageHeightMM = math.Ceil(pageHeightMM)
+		if pageHeightMM < 20 {
+			pageHeightMM = 20
+		}
+		if pageHeightMM > 3276 {
+			return nil, fmt.Errorf("altura do documento excede o limite de 3276 mm da impressora")
+		}
+		media = fmt.Sprintf("Custom.58x%.0fmm", pageHeightMM)
+	}
+	return []string{
+		"-o", "media=" + media,
+		"-o", "print-scaling=fit",
+	}, nil
 }
 
 func printerNames(output []byte) []string {
