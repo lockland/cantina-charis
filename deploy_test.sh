@@ -68,6 +68,17 @@ if ! grep -q 'go mod verify' <<<"$recipe"; then
   failures=$((failures + 1))
 fi
 
+if grep -qE 'rsync.*reports|reports/\.' "$root/deploy.sh"; then
+  echo "FALHOU: deploy.sh não deve copiar a pasta reports"
+  failures=$((failures + 1))
+fi
+
+reports_install="$root/reports/install.sh"
+if ! grep -q 'rsync -a --exclude venv' "$reports_install"; then
+  echo "FALHOU: reports/install.sh precisa copiar os arquivos para cantina-charis/reports"
+  failures=$((failures + 1))
+fi
+
 rm -rf "$tmp"
 
 if [[ "$failures" -ne 0 ]]; then
