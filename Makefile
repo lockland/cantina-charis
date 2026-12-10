@@ -56,7 +56,7 @@ dev-printer:
 build:
 	rm -rf dist/views dist/cantina-charis
 	mkdir -p dist "$(GOTMPDIR)"
-	cd client && yarn build && cd -
+	cd client && yarn install --frozen-lockfile && yarn build && cd -
 	cd server && $(GO_ENV) go build $(GO_LDFLAGS) -o ../dist/cantina-charis main.go
 
 # Frees the Go build cache (often 1GB+). Use when / is nearly full and linking fails.
@@ -71,5 +71,5 @@ build-windows:
 	rm -rf dist/views
 	cp -a Start.cmd dist/
 	cp -a backup.cmd dist/
-	cd client && yarn build && cd -
+	cd client && yarn install --frozen-lockfile && yarn build && cd -
 	cd server && $(GO_ENV) GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CXX=x86_64-w64-mingw32-g++ CC=x86_64-w64-mingw32-gcc go build $(GO_LDFLAGS) -o ../dist/cantina-charis.exe main.go

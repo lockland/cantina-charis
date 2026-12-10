@@ -28,7 +28,7 @@ export async function captureTicketAsPng(element: HTMLElement): Promise<Blob> {
     useCORS: true,
   })
   return new Promise((resolve, reject) => {
-    canvas.toBlob(async (blob) => {
+    canvas.toBlob(async (blob: Blob | null) => {
       if (!blob) {
         reject(new Error("Não foi possível gerar a imagem da comanda."))
         return
