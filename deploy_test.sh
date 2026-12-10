@@ -47,6 +47,27 @@ if grep -q '^Environment=' "$unit"; then
   failures=$((failures + 1))
 fi
 
+deps_line="$(awk '/make deps/{ print NR; exit }' "$root/deploy.sh")"
+build_line="$(awk '/make build/{ print NR; exit }' "$root/deploy.sh")"
+if [[ -z "$deps_line" || -z "$build_line" || "$deps_line" -ge "$build_line" ]]; then
+  echo "FALHOU: deploy.sh precisa chamar make deps antes de make build"
+  failures=$((failures + 1))
+fi
+
+recipe="$(make -nC "$root" deps)"
+if ! grep -q 'yarn install --frozen-lockfile --check-files' <<<"$recipe"; then
+  echo "FALHOU: make deps precisa instalar as dependências do client com yarn"
+  failures=$((failures + 1))
+fi
+if ! grep -q 'go mod download' <<<"$recipe"; then
+  echo "FALHOU: make deps precisa baixar os módulos Go"
+  failures=$((failures + 1))
+fi
+if ! grep -q 'go mod verify' <<<"$recipe"; then
+  echo "FALHOU: make deps precisa verificar os módulos Go"
+  failures=$((failures + 1))
+fi
+
 rm -rf "$tmp"
 
 if [[ "$failures" -ne 0 ]]; then
